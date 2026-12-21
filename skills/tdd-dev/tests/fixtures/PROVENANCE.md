@@ -16,6 +16,7 @@ Machine paths were rewritten to `/lab`; nothing else was edited. The trailing
 | `vitest__*` | `vitest run --root . sum.test.js` — vitest 4.1.11 |
 | `jest__*` | `jest --rootDir . sum.test.js` — jest from an existing install |
 | `go__*` | `go test ./...` on a 3-file module: failing test, passing test, file that does not compile |
+| `playwright__*` | `playwright test <spec>` (list reporter) — playwright 1.60.0, captured 2026-11-25: a failing and a passing spec, the failure again under a config naming a `chromium` project (`[chromium] › ` tag), a `webServer` whose command exits 1, a spec that does not exist |
 | `shell__*` | `bash -c '<command>'`: unterminated subshell, `cd` into a directory whose NAME contains `failed passed`, `cd` into one whose name contains `test`, a compiler-style `1 error generated.` |
 
 ## Simulated, declared (no toolchain on the capture machine)

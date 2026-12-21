@@ -1,13 +1,13 @@
 ---
 name: base-workflow
-description: ◇ Polaris — The router. On any request that touches code or the tracker (an idea, "add X", "fix Y", a traceback, "open the PR", "track this"), name the case, invoke the skill that owns it, and at the end of each skill propose the next one or stop and ask with the options. Use at the start of work and after every skill ends.
-version: 0.7.3
+description: ◇ Polaris — The router. On any request that touches code or the tracker (an idea, "add X", "fix Y", a traceback, "open the PR", "track this", "aim higher"), name the case and the skill that owns it, and when a skill ends name the next step of the cycle. Use at the start of work and after every skill ends.
+version: 1.1.1
 user-invocable: true
 auto: true
-lifecycle: writes nothing of its own — the size and path are stated in the conversation; the design lives where the size's path puts it; each gated step's evidence is produced and drained by the skill the step routes to (tdd-dev RED log, review findings, real-testing verdict, critic ledger, architecture Decision)
+lifecycle: writes nothing of its own — the case and the next step are stated in the conversation; every artifact belongs to the skill it names
 invokes: []
 invoked-by: [human]
-io: in - a request that touches code or the tracker → out - the case, the skill invoked for it, and after each skill the next one or a STOP with the options; the evidence is emitted by the skill it names
+io: in - a request that touches code or the tracker, or a skill that just ended → out - the case and the skill that owns it, or the next step of the cycle, or a STOP with the options
 status: active
 ---
 
@@ -15,59 +15,59 @@ status: active
 
 ## What it does
 
-The router of the suite. It names the case, invokes the skill that owns it — never doing that
-work by hand — and when a skill ends it proposes the next one, or stops and asks with the options.
-The person never has to remember the chain. The method each step applies (understand, design,
-test first, verify) lives in those skills and in `references/method.md`.
+The router: it names which step comes next. The cycle is `grill` → `story` → `plan-area` → `implement-plan` →
+`shipol`; `grill`, `tdd-dev` and `review` are helpers any step may call; a bug goes to `bugfix`.
 
 ## When
 
-- A request touches code, a plan or the tracker — an idea, "add X", "fix Y", a traceback.
-- A skill just ended (its **Next:** is a hand-off), or you resume: read the plan file's `status:`.
+- A request touches code, a plan or the tracker; a skill just ended; or you resume (the plan file's `status:`, the epic in `bd`).
 
 ## Steps
 
-1. **Name the case and invoke its skill:**
+1. **Name the case and its skill.** Before `grill`, `bugfix`, `plan-area`, `tdd-dev` or
+   `prompt-engineering`, answer `critic`'s go-deeper prompt (`critic/references/go-deeper.md`)
+   where the work is tracked.
 
-   | Case | Skill | Why |
-   |---|---|---|
-   | idea, vague feature | `grill` | scope and size before anything is built |
-   | bug, traceback, error report (DB, issue, bead, chat) | `bugfix` | cause and consequence proved, TDD inside |
-   | scoped Medium or Large work | `plan-area` | one plan file: DoD, contracts, phases |
-   | accepted plan, epic poured | `implement-plan` | phase by phase, RED first, gated |
-   | one small clear change | a bead → `tdd-dev` | a plan would be ceremony |
-   | any decision: a high-level architectural choice, or a rule that binds the future | `/architecture decide` (`design` first when options are open; `doc` writes the area README, or ARCHITECTURE.md when no area is named) | it picks the home: ADR/DEC with probe, or a `decisions.md` entry |
-   | work finished, "open the PR" | `ship` | one coordinator owns the order |
-   | track it, for later | `issue-contract` | GitHub or a bead, with the reason |
-   | words a model reads | `prompt-engineering` → `eval` | better only when measured |
+   | Case | Skill |
+   |---|---|
+   | an idea, a vague feature, a story to scope | `grill` |
+   | a customer need (call, message, voice note) | `story` |
+   | a bug, a traceback, an error report | `bugfix` |
+   | scoped Medium or Large work | `plan-area` |
+   | an accepted plan, slices poured | `implement-plan` |
+   | one small clear change | a bead → `tdd-dev` |
+   | design or code against a library, framework, API or external service | `source-driven-development`, citing the official docs |
+   | work finished, "open the PR" | `shipol` |
+   | a decision, a boundary or contract that moves | `/architecture decide` (`design` first when options are open) |
+   | track it, for later | `issue-contract` |
+   | words a model reads | `prompt-engineering` → `eval` |
+   | "aim higher" | `/be-ambitious` |
 
-2. **When a skill ends, propose its next step:**
+2. **When a skill ends, name the next step**:
 
    | After | Next |
    |---|---|
-   | `grill` | a decision surfaced → `/architecture decide` first; then **STOP** — size and scope: Large → `prototype` → `plan-area` · Medium → `plan-area` · Tiny → `tdd-dev` · Bug → `bugfix` |
-   | `prototype` | `plan-area` reads the verdict; a verdict that kills the scope → back to `grill` |
-   | `plan-area` | `critic` → **STOP** accept · change · pause → pour → `implement-plan` |
-   | `implement-plan`, `tdd-dev`, `bugfix` | `ship` |
-   | `ship` | `pr` → `babysit` → **STOP** the owner's yes → merge → `plan-area` close |
-   | `issue-contract` | **STOP** — start now (`bugfix` · `plan-area` · `tdd-dev`) or later |
+   | `grill` | `grill` sizes it: a customer need → `story` · Large → `prototype` → `plan-area` · Medium → `plan-area` · Tiny → a bead → `tdd-dev` · Bug → `bugfix` |
+   | `story` (a yes at `decidi`) | the story issue is the spec → `grill` on its size, then as above |
+   | `prototype` | `plan-area` reads the verdict; a verdict that kills the scope → `grill` |
+   | `plan-area` | `critic` → pour → `implement-plan` |
+   | `implement-plan` | its last line `<promise>COMPLETE</promise>` → `shipol` on the integration branch (`build/<plan-name>`) |
+   | `tdd-dev`, `bugfix` | `shipol` |
+   | `shipol` (merged) | with a plan file → `plan-area` close |
+   | `issue-contract` | `bugfix` · `plan-area` · `tdd-dev` |
 
-3. **At a STOP, ask** with exactly those options (the harness's question tool when it has one).
-4. **Decisions only through `/architecture decide`**, from any skill and any phase: never write an
-   ADR, a DEC file, `decisions.md` or `ARCHITECTURE.md` by hand (a hook refuses it). Architecture first, then the plan.
-5. **Never skip a skill's gate to save a step.** Thresholds come from the repository's own rules.
+3. **Subagents**: the panel that owns the work spawns them; which comes next on a lane: `references/subagents.md`.
 
 ## Output
 
-The case named and its skill invoked; after each skill, its next step or a STOP with options.
-Diagram and rarer cases: `references/chains.md`; `eval/chain_probe.py` measures it on real cases.
+The case and its skill, then each next step or STOP. Routing is measured by `eval/chain_probe.py` on `eval/chain_cases.json`.
 
 ## Where this goes
 
-This skill produces: **none** — each step's evidence is written by the skill it routes to.
+This skill produces: **none** — each step's evidence is written by the skill it names.
 
 ## Not for
 
-- Doing a case's work by hand when its skill exists.
+- Doing a step's work, or restating its rules: the step's own skill owns both.
 - A typo, a doc line, a config value with no behaviour: edit it directly.
-- Branch, commit and PR mechanics: `git-power`, `ship`.
+- Branch, commit and PR mechanics: `git-power`, `shipol`.

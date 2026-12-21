@@ -1,5 +1,22 @@
 # Changelog — status
 
+## 1.6.3 — 2026-12-21
+
+- Procedure reads the session diary again (revert of c76c5329, diary file restored at owner's request).
+
+## 1.6.2 — 2026-12-18
+
+- `week` is retired: the Not-for line points the cycle to the board, shown by `start`.
+
+## 1.6.1 — 2026-12-09
+
+- `PM_MODE=error` is named as a risk and no cockpit is read; step 3 reads the weekly files, handoff and
+  cockpit only in Markdown mode.
+
+## 1.6.0 — 2026-12-09
+
+- Step 2 reads the order from `pm_priorities.py` in Beads mode; `state/current.md` only in Markdown mode.
+
 ## 1.5.3 — 2026-10-25
 
 - `end` absorbed `update`: a checkpoint or the close → `end`.

@@ -1,0 +1,14 @@
+{
+ "skill": "apex-curate",
+ "cases": [
+  {"id": "p01", "should_trigger": true, "kind": "explicit", "prompt": "Curate the ADRs in docs/adr: keep the set small and current."},
+  {"id": "p02", "should_trigger": true, "kind": "implicit", "prompt": "Our docs/adr has 97 records, some of them 800 lines with appended updates. Clean it up."},
+  {"id": "p03", "should_trigger": true, "kind": "contextual", "prompt": "le ADR sono diventate un diario, meta sono sovrapposte e alcune parlano di soglie e prompt. sistemiamole, come facciamo per AGENTS.md"},
+  {"id": "p04", "should_trigger": true, "kind": "implicit", "prompt": "AGENTS.md is 400 lines now: incidents pasted as rules, procedures copied from skills, two lines that contradict each other. Tidy it."},
+  {"id": "p05", "should_trigger": true, "kind": "explicit", "prompt": "Curate lessons.md: the same lesson families keep recurring in records/ and the context pack gets noise."},
+  {"id": "n01", "should_trigger": false, "kind": "negative", "prompt": "We just decided to put a queue between orders and the warehouse. Write the ADR for it."},
+  {"id": "n02", "should_trigger": false, "kind": "negative", "prompt": "Record this lesson: never run the migration before the backup finishes."},
+  {"id": "n03", "should_trigger": false, "kind": "negative", "prompt": "Write the README for the ingest area: how the flow works today, step by step."},
+  {"id": "n04", "should_trigger": false, "kind": "negative", "prompt": "Rename the function parse_rows to split_rows across the ingest module."}
+ ]
+}

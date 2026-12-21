@@ -23,14 +23,19 @@ case) · cannot tell (with what is missing).
 5. **Judges calibrated.** TPR and TNR on a held-out test split, both labels present; the reported
    rate corrected, with an interval. A raw judge pass rate is a finding.
 6. **No leakage.** No test or golden case in a prompt, an example or train; no pipeline code reading
-   expected outputs.
+   expected outputs; when an agent is graded, no grader, reference or history inside its reach
+   ([loops.md](loops.md)).
 7. **Pinned.** Model versions of agent and judge, prompt hash, dataset hash in every report.
 8. **Split discipline.** Tuning happened only on train/dev; the test split is not spent.
 9. **Breakdown.** Results reported per case and per bucket, with the tail; not only an average.
 10. **Errors honest.** Judge and harness errors counted and excluded, not scored.
 11. **The ruler.** The metric measures the goal (a lexical overlap may undercount meaning; a parser
     may drop valid formats). Spot-check a sample by eye.
-12. For skills: `eval_run.py --dry-run --skill <name>` lists the format defects.
+12. **Still discriminates.** Versions and candidates do not all score near the top with little
+    spread; the cases still look like today's traffic; the suite's ranking matches people's judgment
+    of usefulness; results do not swing with the prompt's format or the number of examples. A public
+    or old dataset may already sit in the model's training data.
+13. For skills: `eval_run.py --dry-run --skill <name>` lists the format defects.
 
 ## Tells
 
@@ -46,3 +51,9 @@ case) · cannot tell (with what is missing).
 | five small gains in a row that add up to nothing | tuning inside the noise floor |
 | a great average with angry users | a bimodal result hidden by the mean |
 | the reviewers stopped using the review tool | review friction too high; fix the interface first |
+| failure modes named "hallucination", "helpfulness", "verbosity" | generic metrics adopted instead of error analysis |
+| kappa reported for a judge against gold labels | agreement used where TPR and TNR are needed |
+| a fix to a late failure measured on first-failure labels | the mode is undercounted; label every instance |
+| only short conversations in a chat suite | late-turn degradation never seen |
+| one end-to-end score for a retrieval or agent pipeline | the failing stage cannot be named |
+| every candidate scores near the top | the suite is saturated; refresh it |

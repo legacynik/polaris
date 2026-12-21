@@ -1,6 +1,6 @@
 ---
 title: loops — eval
-description: Improve a target against a metric in bounded keep-or-revert experiments — hypothesis, one change, the held-out gate, noise, stop rules, the fix ladder — and change a skill test-first.
+description: Improve a target against a metric in bounded keep-or-revert experiments — hypothesis, one change, the held-out gate, noise, stop rules, the fix ladder, cost changes (smaller model, distillation, cascade) — and change a skill test-first.
 status: active
 ---
 
@@ -50,13 +50,34 @@ Climb only when the rung below is exhausted:
 
 1. **Specification**: clearer instruction, two or three examples (never CI cases), the missing tool
    or field.
-2. **Structure**: split the task into steps, fix retrieval or context assembly, rewrite tool
-   descriptions, add a verification call or a guardrail.
+2. **Structure**: split the task into steps (each one then measurable alone), fix retrieval or
+   context assembly (summarise a noisy history before the model sees it), rewrite tool names,
+   descriptions and schemas (a format hint in a parameter fixes a whole class of calls), add a
+   verification call, a majority over several samples (both only on high-stakes outputs), or a
+   guardrail. A generalisation failure that survives the cheap rungs is often best removed: take
+   the step away from the model (read the field from metadata, compute it in code).
 3. **Heavy**: fine-tuning, an automated prompt optimiser, human review in the loop.
 
 When repeated prompt fixes keep failing on one mode, the cause is usually upstream of the prompt
 (what was retrieved, how data was grouped, a wrong granularity). Measure per step (retrieval miss
 vs ranking miss vs generation miss) and fix the step that owns the first failure.
+
+## Cheaper, not worse
+
+A cost change is an experiment under the same gate: the outcome holds or it is REVERT.
+
+- **Smaller model per subtask**: the smallest that clears that subtask's own bar. Measure cost per
+  completed task, not per call: a cheaper model that needs more turns can cost more.
+- **Distilled student** (fine-tuned on a larger model's outputs): it cannot beat its teacher and
+  inherits its errors; compare the two error profiles mode by mode, not the averages.
+- **Cascade** (a cheap model first, escalate when unsure): set the target agreement with the
+  expensive model (e.g. 0.95); offline, on a held-out set, run both, sort by the cheap model's
+  confidence, walk down until agreement falls below target: that confidence is the threshold.
+  Confidence from token probabilities for classification; a stated confidence for open answers
+  only after showing it predicts agreement (a judge decides agreement on open answers). If it does
+  not, everything escalates: no saving, nothing broken. Worth it when the cheap model keeps most
+  traffic (70–80%); each extra model in a chain gets its own threshold.
+- Latency, time to first token and throughput are part of the record when the change targets them.
 
 ## Automated loops
 
@@ -70,6 +91,12 @@ An optimiser that edits a document (prompt, skill) in a loop follows the same ga
 - **A memory of tried edits**, kept outside the document, including the rejected ones, so the loop
   stops proposing what already failed.
 - **A hard cost cap** per target and per cycle.
+- **The grader out of reach**: an agent under evaluation can game what it can see. Graders,
+  reference answers and the repository's history stay outside its sandbox; each output is re-graded
+  in a clean, network-locked copy of the environment; instances are isolated from each other and
+  from the internet; the grade reads what the environment recorded, not the agent's account of its
+  own tool calls; every task is shown solvable first; the agent learns pass or fail, not why. When
+  the pass rate jumps, read a sample of the new passes by hand.
 - **Propose-only for anything shipped**: the loop writes a proposal; a person or the repository's
   acceptance gate adopts it. A kept candidate is evidence, never a merge, deploy or promotion.
 

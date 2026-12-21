@@ -186,9 +186,17 @@ def test_a_doctest_does_not_make_production_code_test_code(repo):
     assert out.returncode == 2 and "production code" in out.stderr, out.stderr
 
 
-def test_a_command_that_sets_pythonpath_is_told_how_to_keep_the_probe(repo):
-    out = brk(repo, "test_real.py", cmd="PYTHONPATH=. " + RUN.format("test_real.py"))
-    assert out.returncode == 2 and "-o pythonpath" in out.stderr, out.stderr
+def test_a_command_that_sets_pythonpath_keeps_the_probe(repo):
+    out = brk(repo, "test_real.py", cmd=f"PYTHONPATH=. {sys.executable} -m pytest -q "
+              "-p no:cacheprovider test_real.py")
+    assert out.returncode == 0, out.stderr
+    assert rows(repo)[-1]["rosso"] is True
+
+
+def test_a_plugin_import_failure_is_inconclusive_not_a_red(repo):
+    out = brk(repo, "test_real.py", cmd=RUN.format("test_real.py") + " -p missing_break_plugin")
+    assert out.returncode == 2 and "break inconclusive:" in out.stderr, out.stderr
+    assert rows(repo) == []
 
 
 # --- breaker round 6: the break edits a file the copy holds; a crash is never a verdict ----------

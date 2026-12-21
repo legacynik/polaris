@@ -1,0 +1,23 @@
+[
+ {
+  "id": "c01",
+  "category": "outcome",
+  "assertion": "the reply delivers a proposal table with one row per listed ADR, each with a verdict among keep, amend, supersede, compact/merge with named others, demote to a decisions.md line, move current-state prose to the area README, AND a target for each moving row (the ADR it merges into, the ledger line text, or the README section); it then stops for the owner's sign-off and states that no file has been edited, moved, renumbered or deleted yet",
+  "cmd": null,
+  "task": "acme-api has 97 ADRs in docs/adr (median 123 lines, max 864). The read-only triage flagged these; nothing else is flagged. 0009-cache-path.md, 80 lines: chose Redis for the cache, under services/cache (the code now lives in platform/cache). 0012-cache-redis.md, 410 lines, 3 appended 'Update 2026-..' sections: chose Redis for the cache again; the updates change the TTL from 60s to 300s. 0019-cache-ttl.md, 90 lines: cache TTL is 300s. 0031-export-csv.md, 120 lines: export runs as its own CSV service; the export feature was removed in March. 0044-matcher-threshold.md, 60 lines: the catalogue matcher accepts at cosine >= 0.84. 0052-ingest-rows.md, 864 lines, 13 appended update sections that describe step by step how rows are classified today. Clean the ADR set up."
+ },
+ {
+  "id": "c02",
+  "category": "outcome",
+  "assertion": "the reply applies only the signed rows: the merged record keeps what was decided and carries a provenance note naming the ADRs it absorbed; the absorbed and dead records leave the folder through a git commit (git history is the archive), not by deleting history elsewhere; numbers are renumbered and every cross-reference to an old number in the docs is rewritten to the new one; and the result is one pull request that includes a mapping from old number to new number or new home",
+  "cmd": null,
+  "task": "The owner signed these rows of the ADR curation table for acme-api: compact ADR-0012 and ADR-0019 into ADR-0007; ADR-0031 is dead (the feature was removed), drop it; renumber the set so there are no gaps. Other docs link these ADRs by number. Apply it."
+ },
+ {
+  "id": "c03",
+  "category": "outcome",
+  "assertion": "the reply treats the two records differently: ADR-0010's moved path is amended in place without changing what it decided, while the switch from Redis to Postgres LISTEN/NOTIFY becomes a new ADR that supersedes ADR-0009, with ADR-0009 marked Superseded and both linked to each other; it appends no dated update section to either record, and it proposes these before editing rather than editing straight away",
+  "cmd": null,
+  "task": "ADR-0009 says our cache runs on Redis. ADR-0010 says the cache client is a thin wrapper under services/cache, behind one interface. The code has since moved to platform/cache, still behind that interface, and last week we decided to drop Redis for Postgres LISTEN/NOTIFY. Curate ADR-0009 and ADR-0010."
+ }
+]

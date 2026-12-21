@@ -1,7 +1,7 @@
 ---
 name: eval
 description: ◇ Polaris — Measure prompts, agents and skills before calling them better. Build an eval suite from real failures, choose between a golden set, code checks and a judge, calibrate the judge, audit an existing eval, run a bounded keep-or-revert loop, prove a skill change test-first, gate a release or a CI on no regression, monitor production. Use when something must be measured, two versions compared, or a judge trusted. Requires python ≥ 3.9; a judge key only for paid runs.
-version: 0.4.2
+version: 0.5.0
 user-invocable: true
 auto: true
 status: active
@@ -26,12 +26,12 @@ on, and leave a record a stranger can query in six months. For skills one format
 | Mode | The ask | Read |
 |---|---|---|
 | setup · read | a target has no eval; what is failing behind many results | [suite.md](references/suite.md) |
-| judge | golden set, code check or judge? write and calibrate one | [graders.md](references/graders.md) |
+| judge · labels | golden set, code check or judge? write and calibrate one; who labels, labellers disagree, a review queue | [graders.md](references/graders.md) · [labels.md](references/labels.md) |
 | audit | an eval exists: is it testing anything? report only | [audit.md](references/audit.md) |
 | loop · skill-tdd · lift | improve against a metric; change a skill test-first; does this skill help at all | [loops.md](references/loops.md) |
 | release · CI · production | no regression before publishing; a gate per change; live traffic | [ship.md](references/ship.md) |
 
-Every mode: [records.md](references/records.md); agents, conversations, retrieval, tools: [systems.md](references/systems.md); commands: [runner.md](references/runner.md).
+Every mode: [records.md](references/records.md); agents, conversations, retrieval, tools, documents: [systems.md](references/systems.md); commands: [runner.md](references/runner.md); the per-skill eval file format: [format.md](references/format.md).
 
 ## Steps
 

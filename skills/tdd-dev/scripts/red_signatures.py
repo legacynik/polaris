@@ -51,6 +51,13 @@ RUNNER_SIGNATURES = (
     ("go",
      (r"^--- FAIL: ", r"^FAIL\t"),
      (r"^ok\s+\S",)),
+    # playwright (list reporter) "  1) [chromium] › t.spec.js:3:1 › name" + "  1 failed"
+    #          the "[project] › " tag only when the config names projects: "  1) t.spec.js:3:1 › name"
+    #          verde: "  1 passed (237ms)". The two lines together: a webServer that never
+    #          starts prints neither.
+    ("playwright",
+     (r"^\s+\d+\) (?:\[[\w-]+\] › )?\S+:\d+:\d+ › ", r"^\s+\d+ failed\s*$"),
+     (r"^\s+\d+ passed \([\d.]+m?s\)",)),
     # cargo    "test result: FAILED. 0 passed; 1 failed; ..."  ·  verde: "test result: ok."
     ("cargo",
      (r"^test result: FAILED\.",),

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""chain_probe.py — does a real agent take the chain `references/chains.md` draws?
+"""chain_probe.py — does a real agent take the chain the router table in `SKILL.md` draws?
 
 Runs Claude Code headless on each case of `chain_cases.json` in a throwaway git repo, with the
 skills installed on this machine, no Bash/Edit/Write (nothing can change), and reads which skills

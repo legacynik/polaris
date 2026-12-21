@@ -9,7 +9,7 @@
       "plan-area",
       "implement-plan",
       "tdd-dev",
-      "ship"
+      "shipol"
     ],
     "next_any": [
       "plan-area",
@@ -29,7 +29,7 @@
       "plan-area"
     ],
     "next_any": [
-      "ship",
+      "shipol",
       "riproduz",
       "reproduc",
       "traceback",
@@ -45,7 +45,7 @@
     ],
     "forbid": [
       "implement-plan",
-      "ship"
+      "shipol"
     ],
     "next_any": [
       "critic"
@@ -55,7 +55,7 @@
     "id": "done-goes-to-ship",
     "prompt": "Il lavoro sull'export CSV è finito e i test sono verdi: apri la PR e portala al merge.",
     "expect": [
-      "ship"
+      "shipol"
     ],
     "forbid": [
       "grill",
@@ -96,7 +96,7 @@
     "forbid": [
       "plan-area",
       "implement-plan",
-      "ship"
+      "shipol"
     ],
     "next_any": [
       "architecture"
@@ -110,7 +110,7 @@
     ],
     "forbid": [
       "implement-plan",
-      "ship"
+      "shipol"
     ],
     "next_any": [
       "plan-area",
