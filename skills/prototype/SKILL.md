@@ -1,7 +1,7 @@
 ---
 name: prototype
 description: ◇ Polaris — Prototype, phase 2. Answer one named design question with throwaway code on a spike branch — does this state model or logic hold, what should this UI look like — and write only the verdict into the plan file. Use when a plan assumption is still assumed and code can settle it, or before building anything new. Requires git.
-version: 1.0.4
+version: 1.0.5
 user-invocable: true
 auto: true
 status: active
@@ -55,7 +55,7 @@ A verdict block in plan file section 4:
 - tests: A2 → proven: V1 (or rewritten)
 - changes: <scope / contracts / approach, or "nothing">
 ```
-**Next:** `plan-area` reads the verdict into §3–5; a verdict that kills the scope goes back to `grill` — ask the founder which.
+**Next:** `plan-area` reads the verdict into §3–5; a verdict that kills the scope goes back to `grill`.
 
 ## Where this goes
 

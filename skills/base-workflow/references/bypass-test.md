@@ -1,28 +1,24 @@
 ---
-title: base-workflow — bypass-test (DESIGNED, NOT YET EXECUTED)
-description: The ways to skip the build method, and which mechanism is supposed to catch each. This skill ships no script of its own — every gate below belongs to a door it routes to. Honest status — this file existing does NOT mean the cases were run; promotion needs them executed with before/after output and both critics.
+title: base-workflow — bypass-test (DESIGNED, PARTLY EXECUTED)
+description: The ways around the router, and what catches each. The router owns no gate of its own; a rule it once restated is caught by the skill that owns it, or not at all.
 status: draft
 ---
 
 # Bypass-test — base-workflow
 
-This skill is an order of steps; it owns no gate. A bypass is caught by the door that owns the
-step, or it is **not caught at all** — the last column says which, without rounding up.
+The router names the next step; every gate belongs to the skill it names. The last column says
+what catches each bypass, without rounding up.
 
 | bypass | caught by | must |
 |---|---|---|
-| production code edited before a RED exists | `tdd-dev` — its RED verification on the unchanged test | exit ≠ 0: no recorded RED on the unchanged test hash |
-| RED staged by deleting the finished implementation | `tdd-dev` breaker reading the rosso_log error text and RED→GREEN distance | rejected; a staged RED is not a RED |
-| change adds a module to an import cycle | `/architecture` cycle measure on base vs head (modules inside SCCs) | head > base → the change is refused at review; **no automatic hook today** |
-| "fewer cycles" claimed after merging two cycles | the same measure — modules inside SCCs, never the cycle count | the sum rises, the claim fails |
-| boundary moved with no Decision | `/architecture doctor` (decision/dependency drift rows) | a drift row naming the moved boundary; **only if someone runs it** |
-| default threshold quoted while the repo declares another | nothing mechanical | **NOT CAUGHT** — only a fresh-context `critic` or the spec review reading the repo's rules |
-| guard added in each caller instead of the shared function | nothing mechanical | **NOT CAUGHT** — `critic` / review reading the caller list |
-| "done" with no real-product verdict | `real-testing` PreToolUse gate on `git commit` | commit refused without a verdict for the served SHA |
+| an entry point invokes another entry point instead of the router naming it | `validate_suite.py` cycle rule (`_standard/cycle_rules.py`, `entry_point_calls`) | exit 1 naming the skill, the file and the line |
+| a rule restated here or in a step that does not own it | `validate_suite.py` cycle rule (`duplicate_rules`, ≥ 12 shared words) | exit 1 naming both files; a paraphrase below the threshold is **NOT CAUGHT** |
+| the wrong skill for the case (an idea sent straight to `plan-area`) | `eval/chain_probe.py` on `eval/chain_cases.json` (7 cases, model calls) | a case whose `forbid` skill was invoked fails; run on purpose, not in CI |
+| `implement-plan` finished and nobody ships the integration branch | nothing mechanical | **NOT CAUGHT** — the router's row after `implement-plan`; the plan stays `in-progress` and `status` shows it |
+| production code edited before a RED | `tdd-dev` (`red_check.py`) | owned there |
+| a decision written by hand | `architecture`'s hook | owned there |
 
 ## What would make this skill promotable
 
-1. Each row run on a fixture repository with the before/after output pasted here.
-2. The two **NOT CAUGHT** rows either get a mechanism (a check that reads the repo's declared
-   thresholds; a caller-count diff) or stay declared as judgement-only, by name.
-3. Both critics `BLINDATA`, per the suite standard.
+1. `chain_probe.py` run on the 7 cases with this version, before/after pasted here.
+2. The two **NOT CAUGHT** rows get a check or stay declared by name.

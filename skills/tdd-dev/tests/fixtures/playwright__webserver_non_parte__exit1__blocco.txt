@@ -1,0 +1,4 @@
+(node:1438) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+Error: Process from config.webServer was not able to start. Exit code: 1
+

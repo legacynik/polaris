@@ -1,9 +1,7 @@
 # Credits
 
 - The interface-as-test-surface diagnostic: `codebase-design` from mattpocock/skills (pinned `49dd158`).
-- The three laws of TDD, the volatility rule for ports and the humble object: Robert C. Martin,
-  *Clean Architecture* and his writing on test-driven development, paraphrased.
-- `references/writing-tests.md` absorbs, rewritten and merged, material from three MIT-licensed
+- `SKILL.md` (3.0.0) takes its shape from Matt Pocock's `tdd` skill (good test, anti-patterns, vertical slices, refactor in review). `references/writing-tests.md` absorbs, rewritten, merged and trimmed, material from three MIT-licensed
   sources: Jesse Vincent, superpowers (`test-driven-development`, `writing-good-tests.md`: name the
   break, no change detectors, the mock earns no assertions, mock at the right level, the mutation
   check); Addy Osmani, agent-skills (`test-driven-development` and `references/testing-patterns.md`:

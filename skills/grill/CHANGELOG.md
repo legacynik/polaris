@@ -1,5 +1,27 @@
 # Changelog — grill
 
+## 2.4.2 — 2026-12-21
+
+- SNELLIRE-2: deleted the remaining waits for a person.
+
+## 2.4.1 — 2026-12-21
+
+- SNELLIRE-2: deleted the waits for an approval.
+
+## 2.4.0 — 2026-12-21
+
+- **Why:** build-loop plan phase 6: entry points never invoke each other; only the router names the next step. `grill` invoked `plan-area` and handed customer needs to `story`, and told a second idea never to wait as a bead (C2, owner `plan-area`). Its SDK-version rule was copied in `base-workflow`'s method (now gone; `grill` keeps it).
+- **Change:** `invokes` drops `plan-area`; step 1 defers to `plan-area`'s one-open-plan rule; step 8 classifies the size only (the router maps size → step); **Next:** and `interview.md`'s exit name the router; *Where this goes* no longer hands off to `story`.
+- **Measured:** SKILL body 628 → 626 words; references 2,735 → 2,739. Allowlist lines removed: 3 (entry point call → story, `invokes: plan-area`, interview ~ base-workflow method). Version bump: minor (no more hand-off).
+
+## 2.3.0 — 2026-12-18
+
+- The plan skeleton opens with `Story #<N> · scope #<M>` as its first body line (or `No story: <reason>`), the line `check_plan_files.py` now requires on a new plan and `feature_gate.py` reads to post progress.
+
+## 2.2.0 — 2026-12-18
+
+- An idea for an area that already has an open plan is never parked as a bead: a customer need goes to `story`, anything else is not kept, said in one line.
+
 ## 2.1.0 — 2026-10-27
 
 - The interview grounds every question in context instead of asking formulaic ones. Look before

@@ -41,9 +41,9 @@ invents one.
 | identity | `id` (`<category>-<date>-<slug>`), `parent` (the run it follows), `category`, `failure_modes`, `started_at`, `finished_at`, `operator` |
 | intent | `hypothesis`, `prediction` (metric · bucket · direction · size), `change` (one sentence + diff pointer), `preregistration` (bar, arms, stop rules, spend cap) |
 | code | repository, branch, commit SHA, dirty flag, prompt versions (name + version or hash) |
-| models | for the target and every judge: requested id **and** the id actually served, provider, temperature, seed |
+| models | for the target and every judge: requested id **and** the id actually served, provider, temperature or reasoning effort (stated explicitly: a provider default differs per model and skews a comparison), seed, the harness, and any fallback or safety routing active during the run |
 | data | dataset name, version or hash, split, case count, sampling rule |
-| graders | per failure mode: kind (code · golden · reference-free · judge), version, and for judges the calibration it relies on (TPR, TNR, date, test size) |
+| graders | per failure mode: kind (code · golden · reference-free · judge), version, and for judges the calibration it relies on (TPR, TNR, date, test size); each judge prompt version keeps its dev TPR/TNR, date, reason for the change and the examples it carried |
 | environment | flags and settings that change behaviour; anything turned off to keep ground truth out |
 | results | per failure mode: n judged, n excluded with reason, raw rate, corrected rate and interval; overall; per bucket; tail; flips versus parent |
 | cost | tokens, money, wall time, per arm |
@@ -70,8 +70,8 @@ The record holds the numbers and the pointers; the trace platform holds every st
   platform can be filtered the same way the index is.
 - **Each case is one trace**, linked to its dataset item, with a span for every model call, tool
   call and retrieval inside it. Nothing is summarised away.
-- **Each grader answer is a score** on that trace: name = the failure mode, value = 1/0, comment =
-  the judge's reasoning. Run-level numbers (corrected rate, cost) are scores on the run.
+- **Each grader answer is a score** on that trace — on the span it judged, when it grades one step
+  of a pipeline: name = the failure mode, value = 1/0, comment = the judge's reasoning. Run-level numbers (corrected rate, cost) are scores on the run.
 - **Prompts live in the platform's prompt management**, referenced by name and version from the
   run, so "which words produced this" is one click.
 
@@ -83,7 +83,9 @@ The record holds the numbers and the pointers; the trace platform holds every st
 - The agent version is on every trace, so any metric can be cross-tabulated by version; a drop
   that lines up with a deploy is a regression.
 - A production trace that reveals a failure becomes a dataset item with `source_trace_id`, so the
-  golden set grows from what real users hit.
+  golden set grows from what real users hit. The item carries a copy of the trace's content, not
+  only the id: a platform's retention or a vendor change must not erase ground truth. Instrument
+  with OpenTelemetry so traces can be pointed at another backend.
 - What the system does today is read from the traces of today, never assumed from the last
   experiment.
 

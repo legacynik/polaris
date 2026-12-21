@@ -20,6 +20,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import red_signatures  # noqa: E402  — file accanto a questo, non un pacchetto
 import red_break  # noqa: E402  — `break`: il BREAK dichiarato, applicato in una copia
+import red_prove  # noqa: E402  — `prove`: GREEN, break e verify in una chiamata
 
 
 # AC3: `pushd` non esiste in dash, `cd -` senza OLDPWD fallisce in bash e passa in dash.
@@ -189,6 +190,7 @@ def main() -> int:
         v.add_argument(flag, required=True)
     v.add_argument("--suite-cmd", help="richiede una suite verde registrata dopo il GREEN")
     rompi = red_break.add_parser(sub, v, (_run, _sha))
+    rompi.update(red_prove.add_parser(sub, (cmd_record, cmd_verify, rompi["break"])))
     a = ap.parse_args()
     if a.selfcheck:
         return _selfcheck()

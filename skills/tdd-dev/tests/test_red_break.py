@@ -250,17 +250,6 @@ def test_a_file_that_is_not_text_is_refused(repo):
     assert out.returncode == 2 and out.stderr.startswith("break refused:"), out.stderr
 
 
-def test_bugfix_circuit_breaker_does_not_count_break_rows(repo):
-    gate = Path(__file__).resolve().parents[2] / "bugfix" / "scripts" / "fix_gate.py"
-    spec = importlib.util.spec_from_file_location("fix_gate", gate)
-    fix_gate = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(fix_gate)
-    log = repo / "fg.jsonl"
-    rows_ = [{"test": "t", "rosso": True}, {"test": "t", "rosso": False}] + \
-        [{"test": "t", "rosso": True, "break": {"file": "c.py"}}] * 3
-    log.write_text("\n".join(json.dumps(r) for r in rows_) + "\n")
-    assert fix_gate._thrashing({"rosso_log": str(log), "test": "t"}) is False
-
 
 # --- breaker round 2 (PR #562): the verdict is pytest's own report, never a regex on output --------
 

@@ -1,5 +1,40 @@
 # Changelog — eval
 
+## 0.5.0 — 2026-11-19
+
+- New `references/labels.md`: one expert or a team; independent labelling on borderline cases;
+  agreement per criterion (Cohen, Fleiss, weighted kappa, Krippendorff's alpha); alignment that
+  repairs the rubric, never the label; criteria drift; the review surface and the review queue.
+  Reached from the `judge · labels` row of When.
+- `suite.md`: realism filter for synthetic cases; open-coding register and generic lenses only to
+  unstick; first-failure labels undercount late modes (label every instance when measuring a fix);
+  stratified sampling; reading at scale by slices, quartile outliers, batch reading, semantic
+  search seeded by a trace or a sentence, extracted-feature search.
+- `graders.md`: several candidates per input (Pass@k, Precision@k, Recall@k, chosen pairs for
+  repetition); long inputs to a judge; stalled calibration; the interval as the decision; kappa
+  is for peers, never judge against gold.
+- `systems.md`: agency level first; write tools graded before read tools; per-stage metrics;
+  coherence failures, conversation length, simulated users; recall first, evidence position, k by
+  question type, faithfulness and relevance; documents, extractions and images.
+- `ship.md`: model upgrade as a change; metric priority before conflicts; outcome against output
+  (with and without the model, shadow run, per-population rates); interval alerts; the
+  production-failure loop.
+- `loops.md`: richer structure rung, taking the step away from the model; cost changes under the
+  same gate (smaller model, distillation, cascade threshold).
+- `audit.md`: item 12 "still discriminates"; six new tells.
+- Second pass, judge and production practice: judge prompt says what is not a failure, examples
+  one PASS / one FAIL / one borderline with reasoning, the cure chosen by which rate is low;
+  reasoning-model judges pinned by id and effort, majority of three when they vary; leniency,
+  deference and anchoring biases; judge cost tiers with a dedupe cache and the shared-miss check
+  between tiers (`graders.md`). Prevalence × severity orders the work (`suite.md`). Reasoning
+  effort, harness and fallback state in `run.json`, per-version judge dev metrics, span-level
+  scores, ground-truth trace content copied into the dataset, OpenTelemetry (`records.md`).
+  Pre-launch safety checks incl. indirect injection, scheduled CI reruns, alerts against a rate's
+  own history, a weekly report, retiring a silent monitor (`ship.md`). Session metrics for
+  conversations; retrieval diagnosis order, domain tokenizer, fact as reference (`systems.md`).
+  Grader out of the evaluated agent's reach (`loops.md`, `audit.md` item 6). Edge-case guideline
+  and recurring calibration (`labels.md`).
+
 ## 0.4.2 — 2026-10-27
 
 - `runner.md`: `promote.py` judges a skill only when it is new or its description changed;

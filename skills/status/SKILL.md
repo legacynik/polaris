@@ -1,7 +1,7 @@
 ---
 name: status
 description: ◇ Polaris — the explicit, full situational view of a portfolio or one repository — live git and GitHub pulse, active outcomes, team collisions, freshness, decisions accepted and still not done, and the one highest-leverage next move. Use on "polaris status / status completo", cross-repo priorities, or an explicit request to see everything. Not for resuming a session. Requires git, gh, python3.
-version: 1.5.3
+version: 1.6.3
 user-invocable: true
 status: active
 lifecycle: live git/GitHub + vault state + the decision gate → one briefing; writes nothing unless the single alignment confirm says yes
@@ -29,11 +29,12 @@ observes; it does not refresh generated files, create work or start implementing
    `eval "$("${CLAUDE_PLUGIN_ROOT:-$HOME/.agents}/skills/start/scripts/resume_paths.sh")"`), or
    both. No portfolio root → say so once and continue with the repository. Never hardcode a path.
 2. Portfolio: pick ≤ 3 documents with the root's own index (`scripts/polaris_query_index.py`) or by
-   recency, then the control surfaces (`state/current.md`, the board's Active, active plans'
-   frontmatter); `polaris_freshness_check.py` read-only (0 fresh, 1 warn, 2 stale → a risk).
+   recency, then the control surfaces (the order: `start/scripts/pm_mode.py --root "$ROOT"` says `beads` or
+   `product-beads vault=<V>` → `pm_priorities.py --root <ROOT or V>`, `error` → name it as a risk and read no cockpit, else `state/current.md`; board; plans); `polaris_freshness_check.py` read-only (0 fresh, 1 warn, 2 stale → a risk).
 3. Repository pulse, bounded: `git fetch --prune origin` (offline → say so, never present stale as
    current), `git log origin/<default> -5 --oneline`, `git branch -vv --sort=-committerdate | head -8`,
-   `gh pr list --state open --limit 10`; then the weekly files, the newest handoff, the cockpit.
+   `gh pr list --state open --limit 10`; then the weekly files, the newest handoff, the cockpit (Markdown mode only:
+   in Beads mode there are none, the newest session note is `end/scripts/pm_session.py last`).
 4. Decided and not done — the gate's own list, verbatim, oldest first (minutes: 90 s per probe):
    ```bash
    SG="${CLAUDE_PLUGIN_ROOT:-$HOME/.agents}/skills/start/scripts/session_gate.py"
@@ -66,5 +67,5 @@ This skill produces: **none (a briefing; nothing is written without the one conf
 ## Not for
 
 - Resuming the current objective → `start` (local, no network).
-- The week's focus or report → `week`; a checkpoint or the close → `end`.
+- A checkpoint or the close → `end`; the cycle → the board, shown by `start`.
 - A single implementation task, or cleaning anything without the one confirm.

@@ -1,13 +1,13 @@
 ---
 name: grill
-description: ◇ Polaris — Discover, phase 1. Grill an idea against the repo's docs, earlier ideas, how other repos solved it and what is in or out of scope; list every assumption with how to test it; propose the size; open the plan file at status discovery. Use for "grill this idea", "clarify this feature", "challenge this spec" or an ambiguous request before planning. Requires git; bd to park an idea or file Tiny work.
-version: 2.1.0
+description: ◇ Polaris — Discover, phase 1. Grill an idea against the repo's docs, earlier ideas, how other repos solved it and what is in or out of scope; list every assumption with how to test it; propose the size; open the plan file at status discovery. Use for "grill this idea", "clarify this feature", "challenge this spec" or an ambiguous request before planning. Requires git; bd to file Tiny work.
+version: 2.4.2
 user-invocable: true
 auto: true
 status: active
 lifecycle: one plan file in the area's plans/open/ at status discovery, sections 1–3 → `plan-area` takes it to proposed; Tiny and Bug sizes write no file
-invokes: [prototype, plan-area, domain, architecture, database-schema, problem-solver]
-invoked-by: [human]
+invokes: [prototype, domain, architecture, database-schema, problem-solver]
+invoked-by: [story, human]
 io: "an idea, request or spec draft → a size (Large · Medium · Tiny · Bug) and, for Large and Medium, the plan file with Area, Why and outcome, Discovery; or a halt naming the open question"
 ---
 
@@ -27,7 +27,7 @@ An idea, request or spec draft: "grill this idea", "challenge this spec", a requ
 
 Shared understanding, not a form to tick. Moves, examples: [interview.md](references/interview.md).
 
-1. **Area** from `config.yml` `outputs.plan` (unknown → ask once); one already open → bead `kind:idea`.
+1. **Area** from `config.yml` `outputs.plan` (unknown → ask once).
 2. **Look before you ask.** Read what he pointed at and the code, data, decisions, earlier ideas and
    prior art it connects to, until you can say how it works today and what it touches. Already
    done? Cause real? Against a decision? One word, two things (`domain`)? Never ask what it answers.
@@ -49,9 +49,9 @@ Shared understanding, not a form to tick. Moves, examples: [interview.md](refere
    `/architecture design` then `decide`, no pick here. All weak, earlier attempts failed, or he
    asks to flip it → `problem-solver`, then resume.
 8. **Size**, first match wins, he overrides in one word. **Large**: new external dependency, public
-   interface or data contract, irreversible step, > 1 area → `/architecture decide`, `prototype`,
-   `plan-area`. **Medium**: > 1 PR or a contract in one area → `plan-area`. **Tiny**: one PR, no
-   contract → a bead → `tdd-dev`. **Bug**: reproduced defect → `bugfix`. Tiny, Bug: no plan file.
+   interface or data contract, irreversible step, > 1 area (a decision first through `/architecture
+   decide`). **Medium**: > 1 PR or a contract in one area. **Tiny**: one PR, no contract. **Bug**: a
+   reproduced defect. Tiny, Bug: no plan file. A customer need that is not a story yet: say so.
 9. **Plan file** (Large, Medium) from [plan-file.md](references/plan-file.md). Assumptions = what
    would have to be true for this to work, each with its test, `assumed` or `proven: <pointer>`.
    His yes on scope and assumptions is the exit.
@@ -61,11 +61,11 @@ Shared understanding, not a form to tick. Moves, examples: [interview.md](refere
 `<outputs.plan>/open/<date>-<name>.md` at `status: discovery`: an executive summary (`## Executive`)
 and a scope diagram, then 1 Area · 2 Why and outcome (falsifiable) · 3 Discovery (prior art, what we
 own, scope in/out, appetite, no-gos, rabbit holes, approaches, assumptions with tests). **Next:** a
-decision surfaced → `/architecture decide`; else offer the size's next door from step 8.
+decision surfaced → `/architecture decide`; else the router (`base-workflow`) names the size's step.
 
 ## Where this goes
 
-This skill produces: **plan, idea** — the plan file at `outputs.plan`; a parked idea as a bead.
+This skill produces: **plan, idea** — the plan file at `outputs.plan`; the size and a customer need named in the conversation.
 
 ## Not for
 

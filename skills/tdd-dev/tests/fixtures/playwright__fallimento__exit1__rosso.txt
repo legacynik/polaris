@@ -1,0 +1,28 @@
+(node:1291) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+
+Running 1 test using 1 worker
+
+(node:1328) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+  ✘  1 fail.spec.js:3:1 › adds (2ms)
+
+
+  1) fail.spec.js:3:1 › adds ───────────────────────────────────────────────────────────────────────
+
+    Error: [2mexpect([22m[31mreceived[39m[2m).[22mtoBe[2m([22m[32mexpected[39m[2m) // Object.is equality[22m
+
+    Expected: [32m3[39m
+    Received: [31m2[39m
+
+      1 | const { expect, test } = require('@playwright/test');
+      2 | const { sum } = require('./sum.js');
+    > 3 | test('adds', () => expect(sum(1, 1)).toBe(3));
+        |                                      ^
+      4 |
+        at /lab/fail.spec.js:3:38
+
+    Error Context: test-results/fail-adds/error-context.md
+
+  1 failed
+    fail.spec.js:3:1 › adds ────────────────────────────────────────────────────────────────────────

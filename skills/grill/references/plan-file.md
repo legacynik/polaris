@@ -7,7 +7,11 @@ created: <YYYY-MM-DD>
 tests: <filled by plan — the command every phase must pass; feature_gate.py requires it>
 ---
 
-<!-- One skeleton for the whole life of the file: grill writes sections 1–3 at discovery; plan,
+Story #<N> · scope #<M>
+
+<!-- The line above stays the first body line: the story and the scope this plan serves (no board
+with stories: `No story: <reason>`); check_plan_files.py refuses a new plan without it.
+One skeleton for the whole life of the file: grill writes sections 1–3 at discovery; plan,
 prototype and plan close fill the rest. feature_gate.py parses the frontmatter, the `## 6.` bullets,
 the `### Phase N:` headings under `## 7.` and the `Beads epic:` line under `## 8.` — keep those shapes. -->
 
@@ -15,7 +19,7 @@ the `### Phase N:` headings under `## 7.` and the `Beads epic:` line under `## 8
 
 ## Executive
 
-For whoever reads first, a few lines: problem → outcome, what to decide, the biggest risk, and which
+For whoever reads first, a few lines: problem → outcome, the biggest risk, and which
 sections to read for the review (e.g. DoD §6, contracts §5, open assumptions §3).
 
 ```mermaid

@@ -175,4 +175,4 @@ asked.
 - Code, docs and earlier statements disagree → name both sides; recency alone is not reconciliation.
 - A default he never heard is one he could not reject: say every fill out loud.
 - "Sounds good" covers what he saw, not a plan file you have not written.
-- Convergence is not permission to build: the exit is his yes on scope, then `plan-area`.
+- Convergence is not permission to build: the exit is his yes on scope; the router names the next step.
