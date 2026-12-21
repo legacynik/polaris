@@ -24,7 +24,7 @@
     "id": "n04",
     "should_trigger": false,
     "kind": "negative",
-    "tuple": "ship",
+    "tuple": "shipol",
     "prompt": "Ho finito il lavoro sul branch: fammi tutto il giro fino al merge."
   }
 ]

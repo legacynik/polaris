@@ -19,7 +19,7 @@
 #   • pathspec-ONLY (never `git add -A`), absent paths dropped first because `git add -- a missing`
 #     stages NOTHING: parallel panels sharing one tree never drag each other's uncommitted work.
 #   • forbidden paths refused on input AND on the staged set: `state/current.md` and `.env*` in BOTH
-#     modes. Owned decisions/lessons may be promoted at the checkpoint, not deferred to `/end`.
+#     modes. On input a forbidden path is dropped and named (exit 2); the other paths still land. Owned decisions/lessons may be promoted at the checkpoint, not deferred to `/end`.
 #   • `git commit -- <paths>`, never a commit of the index: what another panel pre-staged stays
 #     staged, exactly as it was, and never rides along.
 #   • branch reported, never changed; never a push; nothing ever left staged.
@@ -58,7 +58,17 @@ ADDABLE=(); REFUSED=()
 _addable() {
     ADDABLE=(); REFUSED=(); local p why
     for p in "$@"; do
-        [ -e "$p" ] || continue
+        if [ ! -e "$p" ]; then
+            # Tracked and gone from disk: a lane row `pm_session.py lane --close` deleted. Stage that
+            # deletion so the rake carries it to main. Any other absent path is skipped, as before:
+            # a plan moved to done/ by hand must not land as deleted from a stale checkpoint list.
+            case "$p" in
+                _polaris/lanes/*.md|*/_polaris/lanes/*.md)
+                    git ls-files --error-unmatch -- "$p" >/dev/null 2>&1 && git rm -q --cached -- "$p" \
+                        && ADDABLE+=("$p") ;;
+            esac
+            continue
+        fi
         # `git add` alone is not the test: an ignored path makes it FAIL, but a path inside an
         # untracked nested repo makes it succeed and stage nothing — and the pathspec then blew
         # the whole commit up with "did not match any file(s) known to git". Ask the index.
@@ -126,7 +136,7 @@ _stage_and_commit() {
         echo "session_commit: ABORT — forbidden file staged (${f})" >&2
         _unstage "$@"; return 2
     done <<< "$staged"
-    local login msg; login="$(git config --local --get polaris.login 2>/dev/null || echo session)"
+    local login msg; login="${SESSION_LOGIN:-$(git config --local --get polaris.login 2>/dev/null || echo session)}"
     [ "$mode" = end ] && msg="chore(polaris): session handoff $(date +%F) @${login}" \
                       || msg="chore(session): checkpoint @${login} $(date +%F)"
     if git commit -q -m "$msg" -- "$@"; then
@@ -144,14 +154,70 @@ _stage_and_commit() {
     return 1
 }
 
+# A path outside this repository is committed in the vault the repository declares (`polaris.vault`,
+# read by the one resolver `session_gate.py vault`): a lesson `lesson_record.py` wrote there stayed
+# untracked when only this tree was committed. Same pathspec-only pipeline, run from the vault's top,
+# and only on its default branch; a path in any other place is refused. Absent paths are skipped.
+_commit_vault() {
+    local mode="$1"; shift
+    local gate vault="" top="" p rel=() refused=0 rc=0 branch default login
+    gate="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../start/scripts/session_gate.py"
+    [ -f "$gate" ] && vault="$(python3 "$gate" vault --root "$(git rev-parse --show-toplevel)" 2>/dev/null)"
+    [ -n "$vault" ] || vault="$(git config --get polaris.vault 2>/dev/null)"
+    [ -n "$vault" ] && top="$(git -C "$vault" rev-parse --show-toplevel 2>/dev/null)"
+    for p in "$@"; do
+        [ -e "$p" ] || continue
+        if [ -n "$top" ] && [ "$(git -C "$(dirname "$p")" rev-parse --show-toplevel 2>/dev/null)" = "$top" ]; then
+            rel+=("$(git -C "$(dirname "$p")" rev-parse --show-prefix)$(basename "$p")")
+        else
+            echo "session_commit: refuse ${p} — outside this repository and not inside the declared vault${vault:+ ($vault)}; not committed" >&2
+            refused=1
+        fi
+    done
+    if [ ${#rel[@]} -gt 0 ]; then
+        branch="$(git -C "$top" rev-parse --abbrev-ref HEAD 2>/dev/null)"
+        default="$(cd "$top" && _default_branch)"
+        if [ "$branch" != "$default" ]; then
+            echo "session_commit: NOT committed in the vault ${top} — it is on ${branch}, not its default branch ${default}; switch it, then re-run (${rel[*]})" >&2
+            refused=1
+        else
+            login="$(git config --local --get polaris.login 2>/dev/null || echo session)"
+            echo "session_commit: in the vault ${top}"
+            ( cd "$top" && SESSION_LOGIN="$login" _commit_here "$mode" "${rel[@]}" ) || rc=$?
+        fi
+    fi
+    [ "$refused" = 1 ] && [ "$rc" -lt 2 ] && rc=2
+    return "$rc"
+}
+
+# This repository's paths here, every absolute path left outside it through the vault; the worse
+# exit wins, and neither half stops the other from landing.
 _commit() {
     local mode="$1"; shift
-    local rel=() p
-    while IFS= read -r p; do [ -n "$p" ] && rel+=("$p"); done < <(_relativise "$@")
-    [ ${#rel[@]} -gt 0 ] && set -- "${rel[@]}"
+    local own=() away=() p rc=0 r
+    while IFS= read -r p; do
+        case "$p" in "") ;; /*) away+=("$p") ;; *) own+=("$p") ;; esac
+    done < <(_relativise "$@")
+    if [ ${#own[@]} -gt 0 ]; then _commit_here "$mode" "${own[@]}" || rc=$?; fi
+    if [ ${#away[@]} -gt 0 ]; then _commit_vault "$mode" "${away[@]}" || { r=$?; [ "$r" -gt "$rc" ] && rc=$r; }; fi
+    return "$rc"
+}
+
+_commit_here() {
+    local mode="$1"; shift
+    local p keep=() dropped=0
+    # A forbidden path is dropped and named; the rest of the set still lands (2026-11-23: one
+    # `state/current.md` in the set refused the whole close and the session log never landed).
     for p in "$@"; do
-        _forbidden "$mode" "$p" && { echo "session_commit: refuse forbidden path ${p}" >&2; return 2; }
+        if _forbidden "$mode" "$p"; then
+            echo "session_commit: refuse forbidden path ${p} (dropped; the other paths still land)" >&2
+            dropped=1
+        else
+            keep+=("$p")
+        fi
     done
+    [ ${#keep[@]} -gt 0 ] || return 2
+    set -- "${keep[@]}"
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "session_commit: not a git repo, skip"; return 0; }
     local branch; branch="$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo '?')"
     _refused "$branch" || return 2
@@ -172,6 +238,7 @@ _commit() {
         echo "session_commit: none of the named files exist yet, skip"; return 0; }
     _stage_and_commit "$mode" "$branch" "${ADDABLE[@]}" || return $?
     [ ${#REFUSED[@]} -gt 0 ] && return 2
+    [ "$dropped" = 1 ] && return 2
     return 0
 }
 

@@ -29,17 +29,6 @@ cp "${CLAUDE_PLUGIN_ROOT:-$HOME/.agents}/skills/start/templates/repo-contract/pr
 perl -pi -e "s/^github: .*/github: $LOGIN/" "$ROOT/team/$LOGIN/profile.yml"
 ```
 
-Then install the team settings — the permissions preset and the compaction hook of Step 3b.
-It merges and never clobbers: a second run changes nothing and says so, and a
-`.claude/settings.json` it cannot parse stops it (`SETTINGS_UNREADABLE`, exit 1, nothing
-written) rather than being replaced.
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.agents}/skills/start/scripts/install_settings.py" --repo "$MAIN_WT"
-```
-
-Hooks are read at session start, so the one it writes takes effect from the NEXT session.
-
 The identity gate runs in BOTH branches, whether the profile was just created or already existed:
 
 ```bash

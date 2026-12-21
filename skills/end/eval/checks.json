@@ -2,7 +2,7 @@
  {
   "id": "c1",
   "category": "outcome",
-  "assertion": "the session log gains one '## HH:MM — session end' entry with all six fields, and session_gate.py close exits 0 or stops the run",
+  "assertion": "the session log gains one '## HH:MM — session end' entry with all six fields, and the close gate (harvest-pending, the log readable) exits 0 or stops the run",
   "cmd": null
  },
  {
@@ -14,7 +14,7 @@
  {
   "id": "c3",
   "category": "outcome",
-  "assertion": "a lesson that recurs (lesson_record prints OCCURRENCE) or cost an incident gets one bead with labels kind:followup,src:lesson naming the check to build",
+  "assertion": "a lesson, even one that recurs (lesson_record prints OCCURRENCE), opens no bead for a check; a check is at most proposed in the summary, naming the real failure or the data, secret or production risk",
   "cmd": null
  },
  {
@@ -50,7 +50,7 @@
  {
   "id": "c9",
   "category": "process",
-  "assertion": "a checkpoint runs checkpoint.sh verify with the entry title after the commit, and it exits 0; the session stays open (no session_gate close, no prune)",
+  "assertion": "a checkpoint runs checkpoint.sh verify with the entry title after the commit, and it exits 0; the session stays open (no close gate, no prune)",
   "cmd": null
  },
  {

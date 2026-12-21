@@ -115,3 +115,17 @@ def test_a_record_committed_in_the_declared_vault_passes(tmp_path):
     _git(repo, "config", "--local", "polaris.vault", str(vault))
     code, out = _verify(repo)
     assert code == 0 and "checkpoint: verified" in out, out
+
+
+def test_every_checkpoint_answers_the_lessons_step_even_with_none(tmp_path):
+    """end step 4 runs on every call (2026-12-21): `- Lesson: none` is an answer, not an unknown id."""
+    _checkout(tmp_path, "- Lesson: none\n")
+    code, out = _verify(tmp_path)
+    assert code == 0 and "checkpoint: verified" in out and "Lesson" not in out, out
+
+
+def test_a_checkpoint_that_skipped_the_lessons_step_is_warned_never_failed(tmp_path):
+    _checkout(tmp_path, "")
+    code, out = _verify(tmp_path)
+    assert code == 0 and "checkpoint: verified" in out, out
+    assert "WARN: no '- Lesson:' line" in out, out

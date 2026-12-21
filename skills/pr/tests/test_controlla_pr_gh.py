@@ -21,8 +21,8 @@ import controlla_pr as cp  # noqa: E402
 HEAD = "a" * 40
 SHOT = "https://github.com/o/r/blob/" + "c" * 40 + "/shots/a.png?raw=true"
 CODA = (f"## Cosa cambia\nx\n## Decisioni\nx\n## Prove\n![a]({SHOT})\n"
-        "## Cosa resta aperto\nniente\n## Rischio del merge\nx\n")
-TESTA = "## In breve\nCambia x.\n\n**Decisione richiesta:** merge sì\n\n"
+        "## Cosa resta aperto\nniente\nProssimo passo: niente\n## Rischio del merge\nx\n")
+TESTA = "## In breve\nCambia x.\n\n"
 TABELLA = "## Criteri delle issue\n### #1 t\n| # | Criterio | Esito | Prova |\n|---|---|---|---|\n| 1 | a | ✅ | log |\n"
 BUONO = TESTA + "Closes #1\n" + TABELLA + CODA
 CASELLE = "## Acceptance criteria\n- [ ] a\n"

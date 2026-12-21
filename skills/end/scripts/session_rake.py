@@ -7,16 +7,28 @@ no longer fast-forwards, and on a feature branch the day's log waits days for th
 The rake fixes both without touching where a checkpoint lands (founder, 2026-10-26):
 
   plan   read-only. Commits on ANY local branch, not on origin/<default>, that touch only
-         `<root>/team/<login>/{sessions,handoff}/`: per path the newest version (commit, branch),
+         `<root>/team/<login>/{sessions,handoff}/` or `<root>/lanes/` (one row per open lane and its
+         data; a deleted row is deleted upstream; a lane path in a commit with code still rakes): per path the newest version (commit, branch),
          the branches that carry them, and every commit that ALSO touches other paths ("mixed").
+         On the local default branch only, the lessons `end` commits there count too
+         (`<root>/records/lessons/` and `occurrences.jsonl`), and the week plan
+         (`team/<login>/weeks/`), merged three-way with origin's: a conflict is named, never forced.
+         On a feature branch they land with it.
   apply  the newest version of each path that origin/<default> does not already hold, committed
          pathspec-only in a throwaway worktree on origin/<default>, pushed as
          `chore/sessions-<login>-<date>`, ONE PR opened or updated. Merged only with `--merge`
          AND `session.rake_merge: true` in config.yml (a repo whose hook routes merges through
-         /ship keeps the default, false).
+         /shipol keeps the default, false).
+  sweep  apply, after snapshotting the session logs and lane rows left uncommitted in EVERY worktree
+         of the repository into throwaway refs (deleted after): a panel stopped before `end` still
+         lands. Run by the PM at its close or daily; the panels' working trees are never touched.
   sync   the local default branch only: when every commit it has beyond origin/<default> is a
-         session-only commit whose paths are identical upstream, `reset --keep` it there (main
-         worktree) or move the ref (`branch -f`, not checked out). Anything else changes nothing.
+         session, lesson or week commit whose paths are identical upstream, `reset --keep` it there
+         (main worktree) or move the ref (`branch -f`, not checked out). Paths an open rake PR
+         carries are a reminder, exit 0: the PR still has to merge. Anything else changes nothing.
+
+apply and sync then do the same in the vault this repository declares (`session_gate.py vault`):
+`end` in a product repository commits its lessons there. The worse exit code wins.
 
 ROOT and LOGIN resolve as in start/scripts/resume_paths.sh: `<top>/_polaris` when it holds
 config.yml, else the top (the repo IS the vault); `git config --local polaris.login`, else gh.
@@ -26,6 +38,7 @@ Exit: 0 done or nothing to do · 1 refused, with the reason · 2 usage.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import shutil
@@ -96,7 +109,11 @@ def context(fetch: bool) -> SimpleNamespace:
     d = default_branch()
     return SimpleNamespace(top=top, rel=rel, config=top / rel / "config.yml", login=login, default=d,
                            base=f"origin/{d}", prefixes=tuple(f"{rel}team/{login}/{k}/"
-                                                              for k in ("sessions", "handoff")))
+                                                              for k in ("sessions", "handoff"))
+                           + (f"{rel}lanes/",),
+                           ledger=f"{rel}records/occurrences.jsonl", week=f"{rel}team/{login}/weeks/",
+                           records=(f"{rel}records/lessons/", f"{rel}records/occurrences.jsonl",
+                                    f"{rel}team/{login}/weeks/"))
 
 
 ENTRY = re.compile(r"^## (\d{1,2}):(\d{2}) — ", re.M)
@@ -125,6 +142,53 @@ def covered(text: str, upstream: str | None) -> bool:
     return set(entries) <= set(up_entries) and (not pre.strip() or pre.strip() == up_pre.strip())
 
 
+def ledger_union(texts: list[str]) -> str:
+    """The shared append-only ledger: the first text (origin's) as it is, then the lines it lacks."""
+    lines = texts[0].splitlines()
+    for line in (x for t in texts[1:] for x in t.splitlines()):
+        if line not in lines:
+            lines.append(line)
+    return "\n".join(lines) + "\n"
+
+
+def merge3(ctx, path: str, mine: str | None, up: str | None) -> str | None:
+    """The week plan is edited row by row on every branch: local default and origin merged
+    three-way, `None` on a conflict. A missing side is an empty file. The base is `week_base`: a
+    squash-merged rake PR never makes the local commits ancestors of origin, so the merge-base
+    alone is older than what both sides share."""
+    enc = lambda s: (s or "").encode("utf-8", "surrogateescape")
+    out = merge_file(enc(mine), week_base(ctx, path, enc(up)), enc(up))
+    return None if out is None else out.decode("utf-8", "surrogateescape")
+
+
+def merge_file(mine: bytes, base: bytes, up: bytes) -> bytes | None:
+    with tempfile.TemporaryDirectory() as d:
+        files = []
+        for name, data in (("mine", mine), ("base", base), ("up", up)):
+            f = Path(d) / name
+            f.write_bytes(data)
+            files.append(str(f))
+        done = subprocess.run(["git", "merge-file", "-p", *files], capture_output=True)
+    return done.stdout if done.returncode == 0 else None
+
+
+def week_base(ctx, path: str, up: bytes) -> bytes:
+    """The newest version of `path` in local default's history that origin already holds: merging
+    it into origin from the merge-base changes nothing. A rake that merged a concurrent upstream edit
+    leaves origin with a text no local version equals, so blob identity alone misses it. The
+    merge-base's version when none is held."""
+    def text(rev: str) -> bytes:
+        done = subprocess.run(["git", "cat-file", "blob", f"{rev}:{path}"], capture_output=True)
+        return done.stdout if done.returncode == 0 else b""
+    mb = git("merge-base", f"refs/heads/{ctx.default}", ctx.base, check=False)
+    first = text(mb) if mb else b""
+    for c in (git("log", "--format=%H", f"refs/heads/{ctx.default}", "--", path, check=False) or "").split():
+        local = text(c)
+        if local == up or merge_file(local, first, up) == up:
+            return local
+    return first
+
+
 def union(texts: list[str]) -> str:
     """Every entry once, in time order (a stable sort: on a tie, origin's order first)."""
     pre = next((split(t)[0] for t in texts if split(t)[0].strip()), "")
@@ -142,17 +206,22 @@ def scan(ctx) -> tuple[dict, dict, list, list]:
     Only commits touching a session path are listed at all: a stale branch costs one rev-list."""
     carriers: dict[str, list[str]] = {}
     for b in git("for-each-ref", "--format=%(refname:short)", "refs/heads/").split():
-        for sha in git("rev-list", "--no-merges", b, "--not", ctx.base, "--", *ctx.prefixes).split():
+        ours = ctx.prefixes + (ctx.records if b == ctx.default else ())
+        for sha in git("rev-list", "--no-merges", b, "--not", ctx.base, "--", *ours).split():
             carriers.setdefault(sha, []).append(b)
     newest, per_branch, mixed, session = {}, {}, [], {}
     for sha, branches in carriers.items():
         files = files_of(sha)
-        ours = [f for f in files if f.startswith(ctx.prefixes)]
+        ours = [f for f in files if f.startswith(
+            ctx.prefixes + (ctx.records if ctx.default in branches else ()))]
         if not ours:
             continue
         if len(ours) < len(files):
-            mixed.append(sha)
-            continue
+            lane = [f for f in ours if f.startswith(ctx.prefixes[2])]  # lane data committed with code
+            if not lane:
+                mixed.append(sha)
+                continue
+            ours = lane
         session[sha] = branches
         ct = int(git("show", "-s", "--format=%ct", sha))
         for f in ours:
@@ -166,25 +235,50 @@ def scan(ctx) -> tuple[dict, dict, list, list]:
         up = text_at(f"{ctx.base}:{p}")
         tips = sorted(set(per_branch[p].values()))
         versions = [(s, text_at(f"{s}:{p}")) for _, s in tips]
+        if p.startswith(ctx.week):
+            merged = merge3(ctx, p, text_at(f"refs/heads/{ctx.default}:{p}"), up)
+            if merged is None:
+                print(f"conflict with {ctx.base} — not raked, merge it by hand: {p}")
+            elif merged != (up or ""):
+                todo[p] = (merged, [s for s, _ in versions])
+            continue
+        texts = [tx for _, tx in versions if tx]
+        if p.startswith(ctx.prefixes[1]) and len(set(texts)) > 1:
+            # two sessions of the day (a Claude and a Codex lane) wrote the same handoff: keep both
+            doc = up or ""
+            for tx in texts:
+                if not set(tx.splitlines()) <= set(doc.splitlines()):
+                    doc = (doc.rstrip("\n") + "\n\n---\n\n" if doc.strip() else "") + tx
+            if doc != (up or ""):
+                todo[p] = (doc if doc.endswith("\n") else doc + "\n", [s for s, _ in versions])
+            continue
+        if p == ctx.ledger:
+            whole = ledger_union([up or "", *(t for _, t in versions if t)])
+            if set(whole.splitlines()) != set((up or "").splitlines()):
+                todo[p] = (whole, [s for s, _ in versions])
+            continue
         if any(t and split(t)[1] for _, t in versions):
             new = [(s, t) for s, t in versions if t is not None and not covered(t, up)]
             if new:
                 todo[p] = (union([up or ""] + [t for _, t in new]), [s for s, _ in new])
             continue
-        if not blob_id(f"{sha}:{p}") or blob_id(f"{sha}:{p}") == blob_id(f"{ctx.base}:{p}"):
-            continue  # deleted here, or already upstream byte for byte
+        gone = not blob_id(f"{sha}:{p}")
+        if gone and not (p.startswith(ctx.prefixes[2]) and blob_id(f"{ctx.base}:{p}")):
+            continue  # deleted here (only a lane row's deletion travels upstream)
+        if not gone and blob_id(f"{sha}:{p}") == blob_id(f"{ctx.base}:{p}"):
+            continue  # already upstream byte for byte
         # A kept, squash-merged branch still carries an old version: never rake it over a newer one.
         if int(git("log", "-1", "--format=%ct", ctx.base, "--", p) or 0) >= ct:
             older.append(p)
             continue
-        todo[p] = (text_at(f"{sha}:{p}"), [sha])
+        todo[p] = (None if gone else text_at(f"{sha}:{p}"), [sha])
     return todo, session, mixed, older
 
 
 def plan(ctx) -> tuple[dict, dict]:
     todo, session, mixed, older = scan(ctx)
-    for p, (_, shas) in todo.items():
-        print(f"rake: {p} <- {sources(shas, session)}")
+    for p, (content, shas) in todo.items():
+        print(f"rake{'' if content is not None else ' (delete)'}: {p} <- {sources(shas, session)}")
     for p in older:
         print(f"older than {ctx.base} — not raked: {p}")
     for sha in mixed:
@@ -227,7 +321,18 @@ def apply(ctx, merge: bool) -> int:
     wt = tempfile.mkdtemp(prefix="session-rake-")
     try:
         git("worktree", "add", "-q", "--detach", wt, start)
+        if start != ctx.base:
+            catch_up(ctx, wt, todo)
+        # a path the base's .gitignore excludes (scratch notes) never lands: `git add` would refuse
+        for p in git("-C", wt, "check-ignore", "--no-index", "--", *todo, check=False).splitlines():
+            print(f"ignored by {ctx.base} — not raked: {p}")
+            todo.pop(p, None)
+        if not todo:
+            return 0
         for p, (content, _) in todo.items():
+            if content is None:
+                (Path(wt) / p).unlink(missing_ok=True)
+                continue
             (Path(wt) / p).parent.mkdir(parents=True, exist_ok=True)
             (Path(wt) / p).write_bytes(content.encode("utf-8", "surrogateescape"))
         paths = list(todo)
@@ -237,16 +342,23 @@ def apply(ctx, merge: bool) -> int:
         if missing:
             attrs.write_text("".join(f"{line}\n" for line in have + missing))
             paths.append(f"{ctx.rel}.gitattributes")
-        git("-C", wt, "add", "--", *paths)
-        if git("-C", wt, "diff", "--cached", "--name-only", "--", *paths):
+        # a deletion the day's branch already carries matches nothing: `git add` would stop at it
+        gone = [q for q in paths if not (Path(wt) / q).exists()]
+        if gone:
+            git("-C", wt, "rm", "-q", "--cached", "--ignore-unmatch", "--", *gone)
+        if len(gone) < len(paths):
+            git("-C", wt, "add", "--", *(q for q in paths if q not in gone))
+        staged = git("-C", wt, "diff", "--cached", "--name-only", "--", *paths).splitlines()
+        if staged:
             git("-C", wt, "commit", "-q", "-m", f"docs(sessions): @{ctx.login} session logs {today}",
-                "--", *paths)
+                "--", *staged)
+        if git("-C", wt, "rev-parse", "HEAD") != git("rev-parse", start):
             git("-C", wt, "push", "-q", "origin", f"HEAD:refs/heads/{branch}")
     finally:
         git("worktree", "remove", "--force", wt, check=False)
         shutil.rmtree(wt, ignore_errors=True)
         git("worktree", "prune", check=False)
-    body = (f"Session logs of @{ctx.login} raked to `{ctx.default}` by `end` (docs only).\n\n"
+    body = (f"Session logs and lessons of @{ctx.login} raked to `{ctx.default}` by `end` (docs only).\n\n"
             + "\n".join(f"- `{p}` ← {sources(shas, session)}" for p, (_, shas) in todo.items()))
     cwd = str(ctx.top)
     number = gh("pr", "list", "--head", branch, "--state", "open", "--json", "number",
@@ -265,8 +377,12 @@ def apply(ctx, merge: bool) -> int:
     return 0
 
 
-def upstream_holds(mine: str | None, up: str | None) -> bool:
-    """A log whose entries are all upstream counts as upstream — the same rule `apply` rakes by."""
+def upstream_holds(ctx, path: str, mine: str | None, up: str | None) -> bool:
+    """A log or ledger whose content is all upstream counts as upstream: the rule `apply` rakes by."""
+    if path == ctx.ledger:
+        return mine is not None and up is not None and set(mine.splitlines()) <= set(up.splitlines())
+    if path.startswith(ctx.week):
+        return up is not None and merge3(ctx, path, mine, up) == up
     return bool(mine and up and split(mine)[1] and covered(mine, up))
 
 
@@ -281,13 +397,17 @@ def sync(ctx) -> int:
         if len(git("rev-list", "--parents", "-n1", sha).split()) > 2:
             raise Refused(f"{sha[:10]} is a merge commit on {ctx.default} — nothing changed")
         files = files_of(sha)
-        other = [f for f in files if not f.startswith(ctx.prefixes)]
+        other = [f for f in files if not f.startswith(ctx.prefixes + ctx.records)]
         if other:
-            raise Refused(f"{sha[:10]} on {ctx.default} touches {other[0]}, not a session path "
+            raise Refused(f"{sha[:10]} on {ctx.default} touches {other[0]}, not a session or lesson path "
                           "— nothing changed")
         touched.update(files)
     differ = [p for p in sorted(touched) if blob_id(f"{local}:{p}") != blob_id(f"{ctx.base}:{p}")
-              and not upstream_holds(text_at(f"{local}:{p}"), text_at(f"{ctx.base}:{p}"))]
+              and not upstream_holds(ctx, p, text_at(f"{local}:{p}"), text_at(f"{ctx.base}:{p}"))]
+    pending = open_rake_paths(ctx) if differ else None
+    if differ and pending is not None and set(differ) <= pending:
+        print(f"{ctx.default} kept: {', '.join(differ)} wait in an open rake PR — merge it, then sync")
+        return 0
     if differ:
         raise Refused(f"differs from {ctx.base}: {', '.join(differ)} — rake it (apply) and merge "
                       "first; nothing changed")
@@ -301,6 +421,116 @@ def sync(ctx) -> int:
         git("branch", "-f", ctx.default, ctx.base)
     print(f"{ctx.default} -> {ctx.base}: {len(extra)} session commit(s) already upstream dropped")
     return 0
+
+
+def catch_up(ctx, wt: str, todo: dict) -> None:
+    """The day's branch grows, but origin moved under it (its earlier PR squash-merged, other
+    sessions raked): merge origin in first, so the PR never conflicts (product-app#3126). A
+    session path in conflict takes the content just computed against origin, which already holds
+    origin's lines; any other conflicted path takes origin's version. Nothing is force-pushed."""
+    done = subprocess.run(["git", "-C", wt, "merge", "-q", "--no-ff", "--no-edit", ctx.base],
+                          capture_output=True, text=True)
+    if done.returncode == 0:
+        return
+    for p in git("-C", wt, "diff", "--name-only", "--diff-filter=U").splitlines():
+        if p in todo and todo[p][0] is None:  # a lane row closed here and changed upstream: closed wins
+            git("-C", wt, "rm", "-q", "--", p)
+            continue
+        if p in todo:
+            (Path(wt) / p).write_bytes(todo[p][0].encode("utf-8", "surrogateescape"))
+        else:
+            git("-C", wt, "checkout", "--theirs", "--", p)
+        git("-C", wt, "add", "--", p)
+    if git("-C", wt, "diff", "--name-only", "--diff-filter=U"):
+        git("-C", wt, "merge", "--abort", check=False)
+        raise Refused(f"cannot bring {ctx.base} into the rake branch — nothing pushed")
+    git("-C", wt, "commit", "-q", "--no-edit")
+
+
+def open_rake_paths(ctx) -> set[str] | None:
+    """Paths the login's open rake PRs carry; `None` when gh cannot say (sync then refuses)."""
+    try:
+        out = gh("pr", "list", "--state", "open", "--search", f"head:chore/sessions-{ctx.login}-",
+                 "--json", "headRefName,files", cwd=str(ctx.top))
+        prs = json.loads(out or "[]")
+        return {f["path"] for pr in prs if pr["headRefName"].startswith(f"chore/sessions-{ctx.login}-")
+                for f in pr.get("files", [])}
+    except (Refused, ValueError, KeyError, TypeError):
+        return None
+
+
+def declared_vault() -> str:
+    """The vault this repository declares, empty when there is none or this is the vault itself."""
+    gate = Path(__file__).resolve().parents[2] / "start" / "scripts" / "session_gate.py"
+    top = git("rev-parse", "--show-toplevel", check=False)
+    if not top:
+        return ""
+    vault = ""
+    if gate.is_file():
+        vault = subprocess.run([sys.executable, str(gate), "vault", "--root", top],
+                               capture_output=True, text=True).stdout.strip()
+    vault = vault or git("config", "--get", "polaris.vault", check=False)
+    if not vault or not Path(vault).is_dir():
+        return ""
+    vault_top = git("-C", vault, "rev-parse", "--show-toplevel", check=False)
+    return "" if not vault_top or Path(vault_top).resolve() == Path(top).resolve() else vault_top
+
+
+SWEEP = "refs/heads/polaris-sweep/"
+BOT = {"GIT_AUTHOR_NAME": "polaris sweep", "GIT_AUTHOR_EMAIL": "sweep@polaris.invalid",
+       "GIT_COMMITTER_NAME": "polaris sweep", "GIT_COMMITTER_EMAIL": "sweep@polaris.invalid"}
+
+
+def snapshot_worktrees(ctx) -> list[str]:
+    """One throwaway ref per worktree whose session or lane paths are uncommitted: HEAD plus those
+    paths, built in a private index. The worktree, its index and its branch are never touched."""
+    refs = []
+    blocks = [b for b in git("worktree", "list", "--porcelain").split("\n\n") if b.strip()]
+    for n, block in enumerate(blocks):
+        path = block.splitlines()[0][len("worktree "):]
+        if "\nbare" in block or not Path(path).is_dir():
+            continue
+        status = subprocess.run(["git", "-C", path, "status", "--porcelain", "-z", "-uall", "--no-renames",
+                                 "--", *ctx.prefixes], capture_output=True, text=True).stdout
+        paths = [e[3:] for e in status.split("\0") if len(e) > 3]
+        head = git("-C", path, "rev-parse", "--verify", "-q", "HEAD", check=False)
+        if not paths or not head:
+            continue
+        # dated by the files, not by the sweep: a row refreshed before its lane closed elsewhere stays
+        # older than main's deletion, and scan's "older" rule keeps it from coming back
+        when = max((Path(path, q).stat().st_mtime for q in paths if Path(path, q).exists()), default=0)
+        with tempfile.TemporaryDirectory() as d:
+            env = {**os.environ, **BOT, "GIT_INDEX_FILE": str(Path(d) / "index")}
+            if when:
+                env["GIT_COMMITTER_DATE"] = env["GIT_AUTHOR_DATE"] = f"@{int(when)} +0000"
+            run = lambda *a: subprocess.run(["git", "-C", path, *a], env=env, capture_output=True,
+                                            text=True, check=True).stdout.strip()
+            run("read-tree", head)
+            run("add", "-A", "-f", "--", *paths)
+            sha = run("commit-tree", run("write-tree"), "-p", head, "-m", f"sweep: {path}")
+        git("update-ref", f"{SWEEP}{n}", sha)
+        refs.append(f"{SWEEP}{n}")
+        print(f"swept: {len(paths)} uncommitted path(s) from {path}")
+    return refs
+
+
+def once(a) -> int:
+    try:
+        ctx = context(fetch=not a.no_fetch)
+        if a.command == "plan":
+            plan(ctx)
+            return 0
+        if a.command == "sweep":
+            refs = snapshot_worktrees(ctx)
+            try:
+                return apply(ctx, a.merge)
+            finally:
+                for ref in refs:
+                    git("update-ref", "-d", ref, check=False)
+        return apply(ctx, a.merge) if a.command == "apply" else sync(ctx)
+    except (Refused, subprocess.CalledProcessError) as why:
+        print(f"session_rake {a.command}: refused — {why}", file=sys.stderr)
+        return 1
 
 
 def selfcheck() -> int:
@@ -351,20 +581,18 @@ def main() -> int:
     if sys.argv[1:] == ["--selfcheck"]:
         return selfcheck()
     ap = argparse.ArgumentParser(prog="session_rake.py")
-    ap.add_argument("command", choices=("plan", "apply", "sync"))
+    ap.add_argument("command", choices=("plan", "apply", "sweep", "sync"))
     ap.add_argument("--no-fetch", action="store_true", help="skip `git fetch origin`")
     ap.add_argument("--merge", action="store_true",
                     help="apply: merge the PR, only where config.yml sets session.rake_merge: true")
     a = ap.parse_args()
-    try:
-        ctx = context(fetch=not a.no_fetch)
-        if a.command == "plan":
-            plan(ctx)
-            return 0
-        return apply(ctx, a.merge) if a.command == "apply" else sync(ctx)
-    except Refused as why:
-        print(f"session_rake {a.command}: refused — {why}", file=sys.stderr)
-        return 1
+    vault = "" if a.command == "plan" else declared_vault()
+    code = once(a)
+    if vault:  # one side refusing never keeps the other from landing
+        print(f"vault: {vault}", flush=True)
+        os.chdir(vault)
+        code = max(code, once(a))
+    return code
 
 
 if __name__ == "__main__":

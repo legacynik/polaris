@@ -8,25 +8,22 @@ status: active
 
 ## B1 — a refusal fell through to the commit
 
-An `if [ -f "$GATE" ] && … || echo "no gate"` chain sent every refusal of `session_gate.py close`
-— even `ID_COLLISION` — into the `||` branch with `$?` at 0, and `end` went on to commit. Step 7
-is now `session_gate.py close … || exit 1`: a missing engine exits 0 with a note, a refusal stops.
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.agents}/skills/start/scripts/session_gate.py" --selfcheck
-```
+An `if [ -f "$GATE" ] && … || echo "no gate"` chain sent every refusal of the close gate into the
+`||` branch with `$?` at 0, and `end` went on to commit. Step 7 is now `"$c" close-gate || exit 1`:
+a refusal stops the close. A session with no diary and no harvest owed closes with «nothing to record»
+(owner 2026-12-15: b3020d44 kept its result in its bead and was blocked on 15/12).
 
 ## B2 — a decision lived only in the log
 
 A `#decisione` clause that names no home is the decision the next session makes again. The close
 gate refuses it (`DECISION_UNWRITTEN`); a bare `#407` does not count as a home.
 
-## B3 — a lesson written where the vault refuses it, or never turned into a check
+## B3 — a lesson written where the vault refuses it, or turned into a check automatically
 
 `lessons.md` is a retired pointer (`scripts/record_gate.py` refuses a lesson there). Step 4 writes
 only through `lesson_record.py`, which matches first and appends an occurrence instead of a second
-record. A recurring family or an incident opens one `kind:followup src:lesson` bead naming the
-check; without `bd` the check is named in the summary, never dropped.
+record. A recurring family or an incident opens no bead for a check. A check is only proposed
+in the summary, for a real failure or a risk to data, secrets or product production.
 
 ```bash
 python3 scripts/record_gate.py --root .
@@ -55,7 +52,7 @@ python3 -m pytest -q skills-suite/end/tests/test_session_commit_index.py
 
 ## B6 — `end` closes the plan
 
-Closing plan files and promoting decisions belongs to `plan close`, run by `ship` after the merge
+Closing plan files and promoting decisions belongs to `plan close`, run by `shipol` after the merge
 (operating model §3 phase 8). The body names no `done/` move and no epic squash.
 
 ## B7 — checkpoint: the cockpit stacks instead of updating

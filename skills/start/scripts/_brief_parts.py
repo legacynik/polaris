@@ -138,25 +138,7 @@ def emit_sections(root: Path, current: Path) -> list[str]:
     return out
 
 
-PACK_TIMEOUT = 25
-RESOLVER = Path("scripts") / "contextpack_dashboard.py"
 LEGACY_KEY = "polaris.vault-root"  # one fact, one key: read for one cycle, then gone
-
-
-def _brief_lines(compiler: Path, root: Path, login: str) -> list[str]:
-    """Run the host's two-stage brief and hand back its LINES, or why it did not answer."""
-    args = [sys.executable, "-I", str(compiler), "brief", "--root", str(root)]
-    try:
-        done = subprocess.run(args + (["--login", login] if login else []),
-                              capture_output=True, text=True, errors="replace",
-                              timeout=PACK_TIMEOUT)
-    except (OSError, subprocess.TimeoutExpired):
-        return [f"PACK: blocked — the resolver did not answer ({compiler})"]
-    if done.returncode:
-        cause = (done.stderr or done.stdout).strip().splitlines()
-        return [f"PACK: blocked — {cause[0][:120] if cause else 'no cause given'}"
-                f" ({compiler})"]
-    return [line for line in done.stdout.splitlines() if line.strip()] or ["PACK: none"]
 
 
 def _vault(root: Path) -> Path | None:
@@ -193,55 +175,6 @@ def _vault(root: Path) -> Path | None:
     return None
 
 
-def _resolver(root: Path, rel: Path = RESOLVER) -> Path | None:
-    """Where a vault script is: the host's own first, then the declared vault, nothing else."""
-    for base in (root, _vault(root)):
-        if base is not None and (base / rel).is_file():
-            return base / rel
-    return None
-
-
-def emit_pack(root: Path, login: str = "") -> list[str]:
-    """D3 / polaris-os#405 — feature-detect: RUN the two-stage brief, or say nothing.
-
-    Until #405 this printed ONE line, `PACK=CTX-<id>`, and polaris-os#326 measured what that
-    is worth: the agent ignored it, so the whole resolver was invisible to the session it was
-    built for. It now prints what the resolver answers — the area index with its counts, the
-    area chosen or the one question to ask, and the pack of that area as one row per line.
-
-    Two things changed for the product repositories. The compiler is looked up in the HOST
-    first and then in the **vault the repository declares**, because a product repo carries
-    the contract and never the harness: the host-only lookup is why `/start` showed nothing
-    in repositories whose vault already answers with a full pack. And the pack is compiled
-    against the CHECKOUT — `git rev-parse --show-toplevel`, falling back to `root` outside a
-    checkout — not against `$ROOT`, which is the `_polaris/` contract directory: the typed
-    documents live beside it, so compiling there answered zero `declared` rows.
-
-    No `decisions/manifest.json` is required. A prose pack — the `declared` layer, freshness
-    `UNKNOWN` stated row by row — is a valid pack by contract (T4, polaris-os#403), and the
-    manifest is one shape of one repository. The resolver refuses when it must, out loud.
-
-    Feature-detection is unchanged in spirit (#155): a repository with neither a resolver nor
-    a declared vault that holds one must not even learn the feature exists, so an absent
-    resolver is SILENCE, not a line. A resolver that exists and refuses is still loud — the
-    cause is named — because a blocked emission blocks (DB-FR-05).
-    """
-    compiler = _resolver(root)
-    if compiler is None:
-        return []
-    lines = _brief_lines(compiler, Path(git(root, "rev-parse", "--show-toplevel") or root), login)
-    return _held_for_lane(lines)
-
-
-def _held_for_lane(lines: list[str]) -> list[str]:
-    """2026-09-23: /start prints no pack rows and asks no area — the pack loads on entering
-    a lane. Measured: 0 of 131 rows changed a brief across three repositories. The rows are
-    counted in one line; everything else the resolver says (blocked, UNKNOWN) stays."""
-    rows = [ln for ln in lines if ln.startswith("layer: ")]
-    kept = [ln for ln in lines if not ln.startswith(("layer: ", "QUESTION:", "AREA_CHOSEN:"))]
-    return kept + ([f"PACK: {len(rows)} rows held for lane entry"] if rows else [])
-
-
 def _selfcheck() -> int:
     """The pure readers and the vault lookup; the emitters run end to end in brief_signals."""
     import tempfile
@@ -250,9 +183,7 @@ def _selfcheck() -> int:
              "| riprendi | 2026-09-01 | |\n")
     ok = [section(todos, "## Active") == ["| `a` — x | W32 | c |"],          # placeholder dropped
           due_on("| riprendi | 2026-09-01 | |") == "2026-09-01",
-          due_on("- riprendi · Review: 2026-09-02") == "2026-09-02",
-          _held_for_lane(["AREA: x", "layer: a", "layer: b", "QUESTION: which?"])
-          == ["AREA: x", "PACK: 2 rows held for lane entry"]]
+          due_on("- riprendi · Review: 2026-09-02") == "2026-09-02"]
     saved = os.environ.pop("POLARIS_VAULT", None)
     try:
         with tempfile.TemporaryDirectory() as d:
@@ -261,9 +192,6 @@ def _selfcheck() -> int:
             (root / "vault" / "scripts").mkdir(parents=True)
             os.environ["POLARIS_VAULT"] = str(root / "vault")
             ok.append(_vault(root) == root / "vault")
-            ok.append(_resolver(root) is None)                 # a vault without the script
-            (root / "vault" / RESOLVER).write_text("")
-            ok.append(_resolver(root) == root / "vault" / RESOLVER)
             os.environ["POLARIS_VAULT"] = str(root / "nowhere")
             ok.append(_vault(root) != root / "nowhere")          # never invented
     finally:

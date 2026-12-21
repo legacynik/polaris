@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """controlla_pr — is this PR body something the owner can merge from without reading code?
 
-Blocks only what does harm: no decision on top, `Closes` on an issue whose criteria are not all ✅ or
+Blocks only what does harm: `Closes` on an issue whose criteria are not all ✅ or
 answered, an unfilled placeholder, several issues behind one keyword, no screenshot when the change
 surely touches the interface, an empty body or an unreadable issue. The rest only warns.
 
@@ -22,7 +22,6 @@ from tabelle_pr import errore_larghezza, errori_issue, righe_issue  # noqa: E402
 from visuale_pr import NonSo, tocca_ui, ui_da_file  # noqa: E402,F401  re-exported to the hook and babysit
 
 TESTA = ("## In breve", "## In short")
-DECISIONE = re.compile(r"(?i)\*\*(decisione richiesta|decision)\s*(?::\*\*|\*\*\s*:)[ \t]*[^\s<]")
 CRIT_TITOLO = re.compile(r"(?i)^#+ .*(acceptance|criteri|adversarial|verifica|definition of done|\bdod\b|"
                          r"requisit|requirement|done when|exit criteri)")
 CASELLA = re.compile(r"^\s*[-*] \[[ xX]\] +(.+?)\s*$")
@@ -118,14 +117,35 @@ def repo_di(corpo: str, n: int) -> str | None:
 def errori_testa(vivo: str) -> list[str]:
     prima = next((s for s in re.split(r"(?m)^(?=## )", vivo) if s.startswith("## ")), "")
     errori = [] if prima.startswith(TESTA) else ["la prima sezione deve essere «## In breve»"]
-    if not DECISIONE.search(prima):
-        errori.append("manca «**Decisione richiesta:**» con la decisione, in «In breve»")
     if posti := SEGNAPOSTO.findall(vivo):
         errori.append(f"segnaposto non compilati: {', '.join(sorted(set(posti))[:5])}")
     return errori
 
 
-def controlla(corpo: str, issues: dict[int, list[str]], visuale: bool | None) -> list[str]:
+APERTO = ("## Cosa resta aperto", "## Still open")
+PROSSIMO = re.compile(r"(?im)^\W*(prossimo passo|next step)\W*:\W*\w")
+
+
+def errori_diario(vivo: str) -> list[str]:
+    """The body is the session diary (#801): what is left open and the next step, «niente» allowed."""
+    sezione = next((s for s in re.split(r"(?m)^(?=## )", vivo) if s.startswith(APERTO)), None)
+    if sezione is not None and PROSSIMO.search(sezione):
+        return []
+    return ["manca «## Cosa resta aperto» con una riga «Prossimo passo: …» (o «Prossimo passo: niente»): "
+            "la PR è il diario della sessione"]
+
+
+def errori_diagnosi(lette: dict[int, dict]) -> list[str]:
+    """A `bug` issue the PR touches must carry bugfix's «Diagnosi» comment: the fix plan comes before code."""
+    return [f"#{n} è un bug senza il commento «Diagnosi»: esegui bugfix passo 1 (causa, A e B) e pubblicalo "
+            "sull'issue prima della PR" for n, v in lette.items() if v.get("bug") and not v.get("diagnosi")]
+
+
+def diagnosi_di(n: int, repo: str | None) -> list[str]:
+    return errori_diagnosi({n: rete_pr.issue(n, repo)})
+
+
+def controlla(corpo: str, issues: dict[int, list[str]], visuale: bool | None, diario: bool = True) -> list[str]:
     """Every reason the owner could not merge from this body; empty list = it stands."""
     if not corpo.strip():
         return ["corpo vuoto"]
@@ -136,7 +156,7 @@ def controlla(corpo: str, issues: dict[int, list[str]], visuale: bool | None) ->
     in_breve = re.split(r"(?m)^## (?!In breve|In short)", vivo)[0]
     if not rif and not re.search(r"(?i)nessuna issue|no linked issue", in_breve):
         errori.append("nessuna issue collegata: righe Closes/Refs con i criteri, o «Nessuna issue» in «In breve»")
-    errori += errori_testa(vivo)
+    errori += errori_testa(vivo) + (errori_diario(vivo) if diario else [])
     if visuale and "<img" not in vivo and "![" not in vivo:
         errori.append("il cambio tocca l'interfaccia: servono le foto, un passo per titolo")
     for n, parola in rif.items():
@@ -149,15 +169,15 @@ def leggi_issue(n: int, repo: str | None) -> list[str]:
 
 
 def selfcheck() -> int:
-    buono = ("## In breve\nx\n\n**Decisione richiesta:** merge sì\n\nCloses #1\n\n## Criteri delle issue\n"
+    buono = ("## In breve\nx\n\nCloses #1\n\n## Criteri delle issue\n"
              "### #1 x\n| 1 | a | ✅ | test t |\n## Cosa cambia\nx\n## Decisioni\nx\n## Prove\n![a](u)\n"
-             "## Cosa resta aperto\nniente\n## Rischio del merge\nx\n")
+             "## Cosa resta aperto\nniente\nProssimo passo: niente\n## Rischio del merge\nx\n")
     casi = [controlla(buono, {1: ["a"]}, True) == [], bool(controlla("", {}, False)),
             bool(controlla(buono.replace("✅", "🟡"), {1: ["a"]}, True)),
             bool(controlla(buono, {1: ["a", "b"]}, True)),
             bool(controlla(buono.replace("Closes #1", "Closes #1, #2"), {1: ["a"]}, True)),
             controlla(buono.replace("![a](u)", ""), {1: ["a"]}, None) == [],
-            bool(controlla(buono.replace("merge sì", "<merge sì>"), {1: ["a"]}, True)),
+            bool(controlla(buono.replace("## In breve\nx","## In breve\n<cosa cambia>"), {1: ["a"]}, True)),
             bool(avvisi(buono + "uno — due")) and not controlla(buono + "uno — due", {1: ["a"]}, True),
             criteri("## Acceptance criteria\n- [ ] a\n## Altro\n- [ ] b\n## Adversarial\n- [ ] a\n") == ["a"]]
     print(f"controlla_pr selfcheck: {sum(casi)}/{len(casi)}")

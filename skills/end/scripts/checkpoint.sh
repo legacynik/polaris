@@ -6,6 +6,7 @@
 #
 #   prepare       resolve root/login/branch/paths, print them, run the hygiene sweep
 #   harvest-done  move the scratch watermark forward
+#   harvest-pending  close gate: non-zero while this session's scratch owes a harvest
 #   open-prs      list this author's open PRs and which ones carry their reason (never refuses)
 #   commit [path] land the session log (delegates to session_commit.sh)
 #   verify        fail loudly if a step was skipped
@@ -22,7 +23,8 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # the log, the handoff and the plan tick land on the branch the session actually happened on.
 # Only the cockpit keeps the one-home rule — see `cockpit`, and MAIN_ROOT below.
 resolve() {
-  MAIN_WT="$(git worktree list --porcelain 2>/dev/null | head -1 | sed 's|^worktree ||')"
+  # The main checkout and the vault come from pm_session.py, the one resolver (decision 2026-12-20).
+  MAIN_WT="$(python3 "$HERE/pm_session.py" main --repo-root "$PWD" 2>/dev/null)"
   [ -n "${MAIN_WT:-}" ] || { echo "checkpoint: not a git repo" >&2; exit 2; }
   HERE_WT="$(git rev-parse --show-toplevel 2>/dev/null)"
   MAIN_ROOT="$MAIN_WT/_polaris"; [ -f "$MAIN_ROOT/config.yml" ] || MAIN_ROOT="$MAIN_WT"
@@ -31,12 +33,26 @@ resolve() {
   [ -n "${LOGIN:-}" ] || { echo "checkpoint: cannot resolve login (gh auth?)" >&2; exit 2; }
   BRANCH="$(git rev-parse --abbrev-ref HEAD 2>/dev/null)"
   WT="$(basename "$(git rev-parse --show-toplevel 2>/dev/null)")"
-  SESSION_LOG="$ROOT/team/$LOGIN/sessions/$(date +%F)-@$LOGIN.md"
+  # One diary file per session (owner 2026-12-21): `<date>-<HHMM>-<sid8>.md`, kept for the whole session;
+  # no session id → the old daily `<date>-@<login>.md`. POLARIS_SID set, even empty, wins over the harness id.
+  SESSION_LOG="$(python3 "$HERE/session_log.py" path --dir "$ROOT/team/$LOGIN/sessions" --login "$LOGIN" \
+    --sid "${POLARIS_SID-${CLAUDE_CODE_SESSION_ID:-}}" 2>/dev/null)"
+  [ -n "$SESSION_LOG" ] || SESSION_LOG="$ROOT/team/$LOGIN/sessions/$(date +%F)-@$LOGIN.md"
   # DB-FR-07: nothing durable may depend on `/end`. Today's handoff rides with the log.
   HANDOFF="$ROOT/team/$LOGIN/handoff/$(date +%F).md"
   cockpit
   WEEKLY="$ROOT/team/$LOGIN/weeks/$(date +%G-W%V).md"
-  scratch_for "${POLARIS_SID:-}"
+  # The ONE directory the stop hook writes this session's scratch to (scratch_target in
+  # hooks/scratchpad_stop_hook.py): the vault's lane when a Beads vault resolves, else the repo's own.
+  local h; SCRATCH_DIR=""
+  h="$(python3 "$HERE/pm_session.py" home --repo-root "$HERE_WT" 2>/dev/null)"
+  case "$h" in
+    SESSION_HOME=beads*) h="${h#*vault=}"; SCRATCH_DIR="${h% repo=*}/sessions/scratch/$LOGIN" ;;
+    *) SCRATCH_DIR="$MAIN_ROOT/sessions/scratch/$LOGIN"
+       [ -d "$MAIN_ROOT/team/$LOGIN" ] && SCRATCH_DIR="$MAIN_ROOT/team/$LOGIN/sessions/scratch" ;;
+  esac
+  # Claude Code exports its own session id: the scratch the stop hook named for it (2026-12-03)
+  scratch_for "${POLARIS_SID:-${CLAUDE_CODE_SESSION_ID:-}}"
 }
 
 # THIS session's scratch, never the login's newest (polaris-os#536). The stop hook writes
@@ -60,11 +76,11 @@ scratch_for() {
   scratch_sort
 }
 
-# Every hook-named file of both lanes, one path per line. Pure shell: a lane holds hundreds of
+# Every hook-named file of every lane, one path per line. Pure shell: a lane holds hundreds of
 # files and this runs on every command, so nothing here may fork per file.
 scratch_hook_files() {
   local f name
-  for f in "$MAIN_ROOT/team/$LOGIN/sessions/scratch/"*.md "$MAIN_ROOT/sessions/scratch/$LOGIN/"*.md; do
+  for f in "$SCRATCH_DIR/"*.md; do
     name="${f##*/}"; name="${name%.md}"
     [[ "$name" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9a-f]{8}-[0-9a-f]{3}$ ]] && [ -f "$f" ] && printf '%s\n' "$f"
   done
@@ -122,6 +138,41 @@ cockpit() {
   [ -f "$CURRENT" ] || CURRENT="$MAIN_ROOT/state/current.md"
 }
 
+# Beads mode (lane-pm plan 5B.live): the vault (`pm: beads` + bd) or a product repo whose
+# `pm_session.py home` says SESSION_HOME=beads keeps its session diary in a bead, not a file, and
+# has no cockpit to keep: prepare names neither, verify reads the note. Sets BEADS_VAULT, BEADS_REPO.
+beads_home() {
+  local h m rc
+  BEADS_VAULT=""; BEADS_REPO=""
+  # stdout only, and the exit code decides: a warning on stderr or a crash must never read as
+  # "no marker" and drop a beads vault into the Markdown flow, which writes the retired session
+  # files and cockpit. Any failure stops the whole command with pm_mode's reason.
+  m="$(python3 "$HERE/../../start/scripts/pm_mode.py" --root "$ROOT" 2>/dev/null)"; rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "FAIL: PM mode unreadable (pm_mode.py exit $rc): ${m:-no output}" >&2; exit 2
+  fi
+  case "$m" in
+    PM_MODE=beads\ vault=*) BEADS_VAULT="${m#*vault=}"; return 0 ;;  # a clone: the resolved vault
+    PM_MODE=beads*) BEADS_VAULT="$ROOT"; return 0 ;;
+  esac
+  h="$(python3 "$HERE/pm_session.py" home --repo-root "$HERE_WT" 2>/dev/null)"
+  case "$h" in
+    SESSION_HOME=beads*) BEADS_REPO="${h##* repo=}"; h="${h#*vault=}"; BEADS_VAULT="${h% repo=*}"; return 0 ;;
+  esac
+  return 1
+}
+
+verify_beads() {
+  [ -n "${TITLE:-}" ] || { echo "FAIL: Beads mode — verify needs the checkpoint title (verify \"<title>\")"; return 1; }
+  local out rc
+  out="$(python3 "$HERE/pm_session.py" noted --root "$BEADS_VAULT" --title "$TITLE" --login "$LOGIN" ${BEADS_REPO:+--repo "$BEADS_REPO"} 2>&1)"; rc=$?
+  case "$rc" in
+    0) echo "checkpoint: $out (Beads mode, ${BEADS_REPO:-vault})"; return 0 ;;
+    1) echo "FAIL: Beads mode — $out: write it with pm_session.py note --root \"$BEADS_VAULT\"${BEADS_REPO:+ --repo $BEADS_REPO}"; return 1 ;;
+    *) echo "FAIL: Beads mode — the session note cannot be read: $out"; return 1 ;;
+  esac
+}
+
 # Watermark = byte offset of the last harvest. Reading the delta keeps the checkpoint
 # cheap; re-reading a 30KB scratch on every /update turns a checkpoint into a session eater.
 harvest_from() {   # [file] — the newest of the session when none is named
@@ -141,6 +192,15 @@ cmd_prepare() {
   if [ -n "$archive_dirty" ]; then
     echo "ARCHIVE_DIRTY=$archive_dirty — commit them first (a ledger /architecture decide or lesson_record.py just wrote: commit it pathspec-only; someone else's: resolve ownership), then run again" >&2
     return 2
+  fi
+  if beads_home; then
+    # The vault's old cockpit has no writer in this mode and its priorities mislead: the harness
+    # retires it here, not an agent step (pm_priorities.py computes the order at read time).
+    # MAIN_ROOT: the cockpit is gitignored, so it lives in the main checkout, never in a worktree.
+    [ -n "$BEADS_REPO" ] || echo "COCKPIT=$(python3 "$HERE/pm_session.py" retire-cockpit --root "$BEADS_VAULT" 2>&1)"
+    printf 'SESSION_HOME=beads\nVAULT=%s\nREPO=%s\nROOT=%s\nLOGIN=%s\nBRANCH=%s\nSESSION_LOG=none\nHANDOFF=none\nCURRENT=none\nNOTE=pm_session.py note (start/references/beads-mode.md)\n' \
+      "$BEADS_VAULT" "${BEADS_REPO:-none}" "$ROOT" "$LOGIN" "$BRANCH"
+    return 0
   fi
   cat <<EOF
 ROOT=$ROOT
@@ -282,6 +342,45 @@ cmd_harvest_done() {
   return 0
 }
 
+# Close gate: a delta the close never harvested is a correction that never became a lesson
+# (observed: corrections stranded in the scratch because harvest-slice/harvest-done were skipped).
+# Fails CLOSED when no scratch could be chosen: several sessions today and no id is not "nothing owed".
+cmd_harvest_pending() {
+  resolve
+  # The scratch is written by Claude Code's stop hook only: a session in another harness (Codex,
+  # pi) has none, so it owes nothing — other sessions' files today are not its to harvest.
+  if [ -z "${POLARIS_SID:-}" ] && [ -z "${CLAUDECODE:-}" ]; then
+    echo "checkpoint: no scratch in this harness, nothing owed"; return 0
+  fi
+  if scratch_unchosen; then echo "HARVEST_PENDING=unknown — rerun with POLARIS_SID=<session id>"; return 1; fi
+  [ ${#SCRATCH_FILES[@]} -gt 0 ] || { echo "checkpoint: no scratch, nothing owed"; return 0; }
+  local f owed=0
+  for f in "${SCRATCH_FILES[@]}"; do
+    scratch_pending "$f" || continue
+    owed=1; echo "HARVEST_PENDING=$f — run checkpoint.sh harvest-slice, distill each correction into a lesson with lesson_record.py, then checkpoint.sh harvest-done"
+  done
+  [ "$owed" = 0 ] && echo "checkpoint: scratch harvested"
+  return "$owed"
+}
+
+cmd_close_gate() {
+  # The close gate (owner 2026-12-15): a harvest still owed refuses (exit 1); otherwise the close goes
+  # on, with today's diary when one was written, or with «nothing to record» for the end record when
+  # the session kept its result elsewhere (its bead) and owes nothing. A refusal must stop the close.
+  # A diary path that is not a readable file (unreadable, a directory, a broken link) refuses; yesterday's diary is a session that crossed midnight.
+  cmd_harvest_pending || { echo "CLOSE_GATE=refused — harvest first, then rerun close-gate"; return 1; }
+  local yesterday diary
+  yesterday="$(date -v-1d +%F 2>/dev/null || date -d yesterday +%F)"
+  # This session's file first, then the daily files (today, yesterday) a session without an id writes.
+  for diary in "$SESSION_LOG" "$ROOT/team/$LOGIN/sessions/$(date +%F)-@$LOGIN.md" \
+      "$ROOT/team/$LOGIN/sessions/$yesterday-@$LOGIN.md"; do
+    [ -e "$diary" ] || [ -L "$diary" ] || continue
+    [ -f "$diary" ] && [ -r "$diary" ] || { echo "CLOSE_GATE=refused — diary $diary is not a readable file"; return 1; }
+    echo "CLOSE_GATE=ok diary=$diary"; return 0
+  done
+  echo "CLOSE_GATE=ok nothing to record (no session diary today or yesterday, no harvest owed)"
+}
+
 cmd_commit() {
   resolve
   # The default carries the log AND today's handoff, if it exists: a handoff waiting for `/end`
@@ -306,6 +405,13 @@ cmd_verify() {
   local fail=0 today
   today="$(date +%F)"
 
+  if beads_home; then   # no session-log file and no cockpit in this mode: the note is in a bead
+    cmd_harvest_pending >/dev/null || { echo "FAIL: this session's diary has lines not yet harvested — harvest-slice, lessons, harvest-done"; fail=1; }
+    verify_beads || fail=1
+    [ "$fail" = 0 ] && echo "checkpoint: verified" || echo "checkpoint: NOT verified"
+    return "$fail"
+  fi
+  cmd_harvest_pending >/dev/null || { echo "FAIL: this session's diary has lines not yet in the daily log — harvest-slice, write the entry and lessons, harvest-done"; fail=1; }
   if [ ! -f "$SESSION_LOG" ]; then
     echo "FAIL: no session log at $SESSION_LOG"; fail=1
   elif ! grep -q "^## " "$SESSION_LOG"; then
@@ -375,9 +481,15 @@ sys.exit(0 if any(json.loads(ln).get("record") == want for ln in sys.stdin if ln
     }
     verify_lessons() {
       local refs id base vault found bases=("$ROOT")
-      printf '%s\n' "$entry" | grep -qF "#lezione" \
-        || printf '%s\n' "$entry" | grep -q "^- Lesson:" || return 0
-      refs="$(printf '%s\n' "$entry" | sed -n 's/^- Lesson: //p')"
+      # The lessons step runs on EVERY call, checkpoint included (2026-12-21): `- Lesson: none` is its
+      # answer; an entry with no line at all is warned, never failed — a skipped step is not a refusal.
+      if ! printf '%s\n' "$entry" | grep -q "^- Lesson:"; then
+        printf '%s\n' "$entry" | grep -qF "#lezione" || {
+          echo "WARN: no '- Lesson:' line in this entry — end step 4 runs every call: record the lesson with lesson_record.py, or write '- Lesson: none'"
+          return 0; }
+      fi
+      refs="$(printf '%s\n' "$entry" | sed -n 's/^- Lesson: //p' | grep -viE '^[[:space:]]*(none|nessuna)[[:space:]]*$')"
+      [ -z "$refs" ] && ! printf '%s\n' "$entry" | grep -qF "#lezione" && return 0
       if [ -z "$refs" ]; then
         echo "FAIL: #lezione has no Lesson record pointer in this checkpoint"; fail=1; return
       fi
@@ -476,6 +588,8 @@ sys.exit(0 if any(json.loads(ln).get("record") == want for ln in sys.stdin if ln
 # path proves the code ran, not that it works.
 cmd_selfcheck() {
   local tmp pass=0 fail=0 out
+  local POLARIS_SID="" CLAUDE_CODE_SESSION_ID=""   # the fixture writes the daily file: no session id here
+  export POLARIS_SID CLAUDE_CODE_SESSION_ID
   tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' RETURN
   git -C "$tmp" init -q .
   git -C "$tmp" config --local polaris.login probe
@@ -548,10 +662,12 @@ case "${1:-}" in
   prepare)      cmd_prepare ;;
   harvest-slice) shift; cmd_harvest_slice "${1:-}" ;;
   harvest-done) cmd_harvest_done ;;
+  harvest-pending) cmd_harvest_pending ;;
+  close-gate)   cmd_close_gate ;;
   open-prs)     cmd_open_prs ;;
   commit)       shift; cmd_commit "$@" ;;
   due-done)     shift; cmd_due_done "${1:-}" ;;
   verify)       shift; TITLE="${1:-}" cmd_verify ;;
   --selfcheck)  cmd_selfcheck ;;
-  *) echo "usage: checkpoint.sh {prepare|due-done <name>|harvest-slice [sid]|harvest-done|open-prs|commit [path]|verify [title]|--selfcheck}" >&2; exit 64 ;;
+  *) echo "usage: checkpoint.sh {prepare|due-done <name>|harvest-slice [sid]|harvest-done|harvest-pending|close-gate|open-prs|commit [path]|verify [title]|--selfcheck}" >&2; exit 64 ;;
 esac

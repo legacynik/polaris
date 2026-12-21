@@ -8,7 +8,7 @@
 # back (four were found stranded in one repo, the oldest since 07/08).
 # Shared by /start and /end so the rule has one implementation, not three copies.
 #
-# Prints MAIN_WT, ROOT, LOGIN, CURRENT, RADAR. Exits 2 rather than guessing.
+# Prints MAIN_WT, ROOT, LOGIN, CURRENT, RADAR, DIARY. Exits 2 rather than guessing.
 #   resume_paths.sh | resume_paths.sh --selfcheck
 set -uo pipefail
 
@@ -56,8 +56,14 @@ RADAR="$MAIN_ROOT/scripts/handoff_radar.py"
 [ -f "$RADAR" ] || RADAR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/handoff_radar.py"
 [ -f "$RADAR" ] || RADAR=none
 
+# The newest session diary of this login, either shape (one file per session, 2026-12-21): the
+# ordering lives in end/scripts/session_log.py; without it, `none`.
+LOG_ORDER="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../end/scripts/session_log.py"
+DIARY="$([ -f "$LOG_ORDER" ] && python3 "$LOG_ORDER" newest --dir "$ROOT/team/$LOGIN/sessions" 2>/dev/null)"
+[ -n "${DIARY:-}" ] || DIARY=none
+
 # Every value is shell-quoted, because the caller `eval`s this. Unquoted, a checkout under a
 # directory with a space in its name split into words and /start died at Step 1b with
 # «command not found: Vibe» — on the founder's own vault (polaris#14). `%q` round-trips an
 # apostrophe and a `$` too, so the path comes back byte-identical whatever is in it.
-printf '%s=%q\n' MAIN_WT "$MAIN_WT" ROOT "$ROOT" LOGIN "$LOGIN" CURRENT "$CURRENT" RADAR "$RADAR"
+printf '%s=%q\n' MAIN_WT "$MAIN_WT" ROOT "$ROOT" LOGIN "$LOGIN" CURRENT "$CURRENT" RADAR "$RADAR" DIARY "$DIARY"

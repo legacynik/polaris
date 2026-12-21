@@ -21,10 +21,12 @@ def tocca_ui(root: str = ".") -> bool:
     ref = subprocess.run([*git, "symbolic-ref", "-q", "refs/remotes/origin/HEAD"], capture_output=True, text=True)
     base = ref.stdout.strip() or next((b for b in ("origin/main", "origin/master") if subprocess.run(
         [*git, "rev-parse", "-q", "--verify", b], capture_output=True).returncode == 0), "")
-    out = subprocess.run([*git, "diff", "--name-only", f"{base}...HEAD"], capture_output=True, text=True)
+    out = subprocess.run([*git, "diff", "--name-status", "-M", f"{base}...HEAD"], capture_output=True, text=True)
     if not base or out.returncode:
         raise NonSo("base del ramo illeggibile: passa --visuale o --no-visuale")
-    return any(UI.search(f) for f in out.stdout.split())
+    # A file moved byte-identical (R100) changes nothing anyone sees.
+    righe = [r.split("\t") for r in out.stdout.splitlines() if r and not r.startswith("R100")]
+    return any(UI.search(r[-1]) for r in righe)
 
 
 if __name__ == "__main__":

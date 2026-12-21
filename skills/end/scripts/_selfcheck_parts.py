@@ -141,7 +141,7 @@ def score(name: str, ok: list[bool]) -> int:
 
 
 def check_brief(tmp: Path, report, options) -> list[bool]:
-    """The brief says only what it has, and the pack line exists only where the backbone does."""
+    """The brief says only what it has, and never a pack line."""
     root = tmp / "_polaris"
     (root / "state").mkdir(parents=True)
     seeded(root / "state" / "current.md", "current.md")
@@ -159,20 +159,12 @@ def check_brief(tmp: Path, report, options) -> list[bool]:
 
 
 def _check_pack(root: Path, report, opts) -> list[bool]:
-    """The brief comes from RUNNING the host's resolver: a stub that only exists is not a
-    backbone, and a resolver that refuses must be loud. Since polaris-os#405 what comes back
-    is ROWS, never `PACK=<id>` — the one line polaris-os#326 measured the agent ignoring."""
-    (root / "decisions").mkdir(exist_ok=True)
-    (root / "decisions" / "manifest.json").write_text('{"schema_version": 1, "decisions": []}')
+    """The ContextPack is retired (ADR 0003): a leftover resolver in the repository is never
+    run, and the brief carries no `PACK` line or `AREA:` row from it."""
     (root / "scripts").mkdir(exist_ok=True)
-    resolver = root / "scripts" / "contextpack_dashboard.py"
-    resolver.write_text("print('AREA: memoria  issues: 2  prs: 0  last_decision: none')\n")
+    (root / "scripts" / "contextpack_dashboard.py").write_text("print('AREA: memoria')\n")
     out = report(opts)
-    ok = [any(o.startswith("AREA: memoria") for o in out),
-          not any(o.startswith("PACK=") for o in out)]
-    resolver.write_text("import sys\nsys.stderr.write('SCOPE_STALE: x\\n')\nsys.exit(1)\n")
-    out = report(opts)
-    return ok + [any(o.startswith("PACK: blocked") and "SCOPE_STALE" in o for o in out)]
+    return [not any(o.startswith(("PACK", "AREA:")) for o in out)]
 
 
 def _selfcheck() -> int:
