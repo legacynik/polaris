@@ -37,6 +37,7 @@
         "./skills/start",
         "./skills/status",
         "./skills/tdd-dev",
+        "./skills/wait-what",
         "./skills/week"
       ]
     }
