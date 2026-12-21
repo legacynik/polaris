@@ -1,7 +1,7 @@
 ---
 name: end
 description: ◇ Polaris — save the session, as a checkpoint or as the close. Every call logs the session and upserts its lane, records lessons, lists decisions with their homes and commits pathspec-only; the close also prunes against git and the tracker and leaves a handoff only while the lane has open work. Use on "checkpoint / save progress / salva", after a blocker, or on "wrap up / end session". Requires git, python3 and bd (Beads); gh to prune; issue-contract for follow-ups.
-version: 1.47.1
+version: 1.47.2
 user-invocable: true
 status: active
 lifecycle: session work → every call, one session-log entry + one lane record upserted → at the close, the lane closes only on live merged-PR proof and a handoff remains only while work is open → committed on the current branch, raked to the default branch by a docs PR the same day, read by the next start

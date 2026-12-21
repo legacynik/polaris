@@ -1,5 +1,9 @@
 # Changelog — end
 
+## 1.47.2 — 2026-12-21
+
+- `prune_threads.py --selfcheck` builds its fixture before it empties PATH: the fixture writer runs git, so the selfcheck failed on any machine without a pre-existing fixture.
+
 ## 1.47.1 — 2026-12-21
 
 - Public-package hygiene, no behaviour change: product and customer names replaced by generic words in references, tests and history; the Step 6 heading is English; the description names `bd` (Beads) as a hard dependency; the resolver rule is owned by `start`, `close.md` points to it.
