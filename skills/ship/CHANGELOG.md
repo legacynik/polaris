@@ -1,5 +1,9 @@
 # Changelog — ship
 
+## 3.1.1 — 2026-12-21
+
+- The hook selfcheck body carries the «Prossimo passo» diary line that `pr` 1.7.2 requires.
+
 ## 3.1.0 — 2026-10-27
 
 - Step 5 runs `scripts/slop_check.py` on every `.md` the branch touched: buzzwords, hedges,
