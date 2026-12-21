@@ -194,7 +194,7 @@ def selfcheck() -> int:
         _init_repo(root)
         bf = root / "body.md"
         bf.write_text("## In breve\n**Decisione richiesta:** merge sì\n\nNessuna issue.\n\n## Cosa cambia\nx\n"
-                      "## Decisioni\nx\n## Prove\nx\n## Cosa resta aperto\nniente\n## Rischio del merge\nx\n")
+                      "## Decisioni\nx\n## Prove\nx\n## Cosa resta aperto\nniente\nProssimo passo: niente\n## Rischio del merge\nx\n")
 
         code, why = decide(f"gh pr create --title x --body-file {bf}", root)
         assert code == 2 and "changelog" in why, (code, why)  # no CHANGELOG.md touched yet
