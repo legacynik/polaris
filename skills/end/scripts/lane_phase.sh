@@ -25,6 +25,14 @@ phase() {
         echo "lane_phase: not a git checkout — no lane classification"; return 0; }
     [ -n "$(git -C "$repo" remote 2>/dev/null)" ] || {
         echo "no remote: push does not apply — no lane classification"; return 0; }
+    # A repo that lands work straight on its default branch (the vault, founder 2026-12-12) opens no
+    # PR: clean, on the default branch and level with its remote means the work has landed.
+    local def br; def="$(git -C "$repo" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null)"
+    def="${def#origin/}"; def="${def:-main}"; br="$(git -C "$repo" rev-parse --abbrev-ref HEAD 2>/dev/null)"
+    if [ "$br" = "$def" ] && [ -z "$(git -C "$repo" status --porcelain --untracked-files=no 2>/dev/null)" ] \
+        && [ "$(git -C "$repo" rev-list --count "origin/$def..HEAD" 2>/dev/null)" = "0" ]; then
+        echo "MAIN_LANDED: on $def, clean and pushed — nothing to finalize"; return 0
+    fi
     local gp; gp="$(_git_power)"
     [ -n "$gp" ] || { echo "NOTE: git-power not installed — no lane classification"; return 0; }
     python3 "$gp" phase post-push --repo "$repo"
@@ -45,10 +53,12 @@ _selfcheck() {
     git -C "$d" init -q -b main .; git -C "$d" config user.email t@t; git -C "$d" config user.name t
     echo x > "$d/a"; git -C "$d" add a; git -C "$d" commit -qm init
     want "no remote: the question cannot be asked" "no remote" 0
-    git -C "$d" remote add origin "$d/../bare.git"
+    git init -q --bare "$d.bare"; git -C "$d" remote add origin "$d.bare"; git -C "$d" push -q origin main
+    want "default branch, clean and pushed: the work has landed" "MAIN_LANDED" 0
+    git -C "$d" checkout -q -b feature
     CLAUDE_PLUGIN_ROOT="$d/absent" HOME="$d/absent" want \
         "a remote and no git-power degrades, it does not crash" "git-power not installed" 0
-    rm -rf "$d"
+    rm -rf "$d" "$d.bare"
     echo "lane_phase selfcheck: $pass passed, $fail failed"
     [ "$fail" = "0" ]
 }

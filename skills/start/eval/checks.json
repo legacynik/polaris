@@ -14,7 +14,7 @@
  {
   "id": "c3",
   "category": "style",
-  "assertion": "the answer is the brief only, plain markdown outside a code fence: Resume, Remember, Pack, Signals, empty lines omitted",
+  "assertion": "the answer is the brief only, plain words outside a code fence: one header line, a two-column table of at most five rows with no signal codes or session ids, empty rows dropped, at most one question",
   "cmd": null
  }
 ]

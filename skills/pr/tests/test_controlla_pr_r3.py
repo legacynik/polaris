@@ -14,8 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import controlla_pr as cp  # noqa: E402
 
 CODA = ("## Cosa cambia\nx\n## Decisioni\nx\n## Prove\n![a](https://x/b/c.png?raw=true)\n"
-        "## Cosa resta aperto\nniente\n## Rischio del merge\nx\n")
-TESTA = "## In breve\nCambia x.\n\n**Decisione richiesta:** merge sì\n\nCloses #1\n## Criteri delle issue\n### #1 t\n"
+        "## Cosa resta aperto\nniente\nProssimo passo: niente\n## Rischio del merge\nx\n")
+TESTA = "## In breve\nCambia x.\n\nCloses #1\n## Criteri delle issue\n### #1 t\n"
 
 
 def corpo(*righe: str) -> str:

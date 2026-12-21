@@ -163,12 +163,34 @@ def _parser() -> argparse.ArgumentParser:
     return ap
 
 
+def beads_mode(path: Path) -> str:
+    """The pm_mode.py line of the repo holding `path`, when it is not Markdown mode; else "".
+    Lane-pm 5B: where the session diary lives in Beads the cockpit is retired, and an old-context
+    panel rewrote it through this script on 2026-12-09 although pm_mode said product-beads."""
+    import subprocess
+    here = path.resolve().parent
+    while not here.is_dir():
+        here = here.parent
+    top = subprocess.run(["git", "-C", str(here), "rev-parse", "--show-toplevel"], capture_output=True,
+                         text=True, timeout=30).stdout.strip()
+    if not top:
+        return ""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "start" / "scripts"))
+    import pm_mode
+    line = pm_mode.mode(Path(top))
+    return "" if line.startswith("PM_MODE=markdown") else line
+
+
 def main() -> int:
     global NO_ADD
     opts = _parser().parse_args()
     if opts.selfcheck:
         return cmd_selfcheck()
     NO_ADD = opts.no_add
+    if opts.door == "thread" and (mode := beads_mode(opts.path)):
+        print(f"BEADS_MODE: {opts.path} is retired here ({mode}); write the session with "
+              "end/scripts/pm_session.py note, never a cockpit line", file=sys.stderr)
+        return 2
     if not (line := sys.stdin.read().strip()):
         print("state_upsert: nothing on stdin — a line to place is required", file=sys.stderr)
         return 2

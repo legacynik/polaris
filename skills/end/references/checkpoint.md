@@ -117,8 +117,7 @@ those. If nothing material changed, do not write at all.
 ### 5. Weekly todo, if the item exists
 
 If the checkpoint advanced a row in `## Active` of `state/todos.md`, edit **that row's text** and
-keep its `Added` stamp: the stamp says how long the item has waited. Never add a row here —
-`week` reconciles the section.
+keep its `Added` stamp: the stamp says how long the item has waited. Never add a row here.
 
 ### 6. Plan tick, if a weekly plan exists
 
@@ -145,19 +144,6 @@ or commit for another panel.
 The log lands on the current branch, always. The two exceptions that stop the whole commit are a
 detached HEAD and the `no-direct-default` policy; an ignored or nested path is instead named and
 refused on its own.
-
-Then tick the session the `start` of this checkout opened — one append-only event, so the
-restartable boundary knows this checkpoint happened even if `end` never runs:
-
-```bash
-SG="${CLAUDE_PLUGIN_ROOT:-$HOME/.agents}/skills/start/scripts/session_gate.py"
-if [ -f "$SG" ]; then
-  python3 "$SG" note --root "$ROOT" --note "<title of the entry just written>"
-fi
-```
-
-Silence is the answer when no session is open and when the repo carries no engine. It never
-fails a checkpoint: what is durable is the log you just committed, not this event.
 
 ### 8. Output
 

@@ -4,8 +4,7 @@
 Three signals exist today and nothing reads them (polaris-os#243): the deferred session-log
 spool, the drift of the MAIN worktree, and the sections a state file has lost. Two more
 surfaces landed with the donor's four-file form and had no reader (#240): `state/todos.md`
-and `## Recent Context`. And a repo that carries the typed backbone should have its pack id
-in the brief, while a repo without one must not even learn that the feature exists (#155).
+and `## Recent Context`. (A `PACK:` line, the ContextPack's, is gone with it: ADR 0003.)
 
 Every line is emitted ONLY when it has something to say. A row that always reads zero is
 noise, and noise is what teaches a reader to skip the brief. Nothing here writes, nothing
@@ -19,7 +18,7 @@ from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _brief_parts import (emit_drift, emit_pack, emit_priorities, emit_recent,  # noqa: E402
+from _brief_parts import (emit_drift, emit_priorities, emit_recent,  # noqa: E402
                           emit_sections, emit_spool, emit_todos)
 from _cockpit_signal import emit_cockpit  # noqa: E402
 
@@ -31,8 +30,7 @@ def report(opts: argparse.Namespace) -> list[str]:
     return (emit_todos(root, opts.now) + emit_recent(current)
             + emit_spool(main_wt) + emit_drift(main_wt, opts.login)
             + emit_sections(root, current) + emit_priorities(current, opts.now)
-            + emit_cockpit(current, main_wt, opts.now)
-            + emit_pack(root, opts.login))
+            + emit_cockpit(current, main_wt, opts.now))
 
 
 def cmd_selfcheck() -> int:

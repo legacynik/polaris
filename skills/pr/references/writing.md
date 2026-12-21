@@ -32,8 +32,8 @@ Read by `pr` while running its steps. The steps here are the long form of `SKILL
 3. **Draw what changes.** One visual from `references/visuals.md`, every label in the domain's words, the
    code names in a one-line legend under it; then one plain sentence per touched piece.
    *Done when the owner can read every label without knowing the code.*
-4. **Write the top last.** «In short», «Decision» and the table, placed first.
-   *Done when the top block alone says merge or not yet, and what must happen first.*
+4. **Write the top last.** «In short» and the table, placed first.
+   *Done when the top block alone says what changed and its proof.*
 5. **Check, publish, reread.**
    `python3 <skill-dir>/scripts/controlla_pr.py --body body.md --pr <n> -R <owner>/<repo> --head <sha>`
    must exit 0 or 3; exit 2 means it could not check (tracker, PR or image unreadable): fix the
@@ -88,6 +88,6 @@ em dash. Name things («the invoice prints the address») rather than praise the
 - The head moves while you draft (CI fixes, a rebase) → `--head <sha>` makes the checker block it.
 - GitHub renders Mermaid, but `( ) { } :` or «» inside a label break it → quote every label:
   `A["Customer picks (from the list)"]`.
-- A top block that needs the rest to be understood buries the verdict → reread the top alone.
+- A top block that needs the rest to be understood buries the verdict.
 - `git diff origin/main..HEAD` shows what `main` gained since the branch as deletions → the PR's own
-  change is `origin/main...HEAD` (three dots); a branch behind `main` goes in «Decision».
+  change is `origin/main...HEAD` (three dots); a branch behind `main` goes in the table.

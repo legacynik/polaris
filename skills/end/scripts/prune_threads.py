@@ -145,9 +145,9 @@ def _selfcheck() -> int:
     import os
     import tempfile
     opts = argparse.Namespace(owner="probe", now="2026-09-03", todos="", log="", apply=True)
-    os.environ["PATH"] = ""      # no tracker on PATH: the BLOCKED branch, forced, and never online
     with tempfile.TemporaryDirectory() as d:
-        path = _fixture(Path(d))
+        path = _fixture(Path(d))   # the writer shells out to git: build it before PATH is emptied
+        os.environ["PATH"] = ""    # no tracker on PATH: the BLOCKED branch, forced, and never online
         opts.path, opts.log = str(path), str(Path(d) / "log.md")
         Path(opts.log).write_text("## 10:00 — probe\n")
         rows = candidates(path)

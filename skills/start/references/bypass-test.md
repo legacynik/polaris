@@ -25,25 +25,15 @@ identity gate runs on every start, profile new or old, and stops with exit 1.
 ## B3 — start becomes status
 
 Fetching, scanning PRs and recalling memory at session start cost seconds and changed no brief
-(measured 2026-09-23: 0 of 131 pack rows changed a brief). The body names no fetch, no `gh pr`, no
+(measured 2026-09-23: 0 of 131 context rows changed a brief). The body names no fetch, no `gh pr`, no
 memory call; the network is touched only by `gh api user` on first use.
 
-## B4 — the session not opened
+## B4 — the retired pack comes back
 
-Without step 5, `end` had no session to tick (checkpoint) or close, and `end` closed nothing.
-`session_gate.py open` is a numbered step; `blocked` is reported in the brief, never swallowed.
-
-```bash
-python3 skills-suite/start/scripts/session_gate.py --selfcheck
-```
-
-## B5 — a compaction re-runs start
-
-Re-running the resume set after a compaction re-resolves the pack over the network for an
-unchanged answer. The SessionStart hook (installed on first use) reinserts it from the receipt; a
-failing reinserter is now visible instead of swallowed:
+The ContextPack (`PACK:` lines, a session engine, a compaction reinserter) is retired (ADR 0003,
+2026-12-10). A brief that prints a `PACK` or `AREA:` line again has brought it back:
 
 ```bash
-python3 skills-suite/start/scripts/install_settings.py --selfcheck
-# includes: a failing reinserter is visible (non-zero)
+python3 skills-suite/start/scripts/brief_signals.py --selfcheck
+# includes: a leftover contextpack_dashboard.py in the repository prints nothing
 ```

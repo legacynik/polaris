@@ -1,12 +1,12 @@
 ---
 name: pr
 description: "◇ Polaris — Use when writing, retitling or rewriting a pull request body, before `gh pr create` or `gh pr ready`, so its owner judges it merge-ready on GitHub without reading code: the verdict on top, every issue criterion answered with proof, the smallest visual, before/after evidence and merge risk. Not the merge decision itself. Requires gh and python 3."
-version: 1.4.2
+version: 1.7.2
 user-invocable: true
 auto: true
 lifecycle: "produces the PR title and body on GitHub, drained by the merge (the squash commit keeps the title, the closed issues keep the links); the local body file is scratch, deleted after publishing"
 invokes: []
-invoked-by: [ship, babysit, human]
+invoked-by: [shipol, babysit, human]
 io: "issues the PR touches + real-test receipt and facts + screenshots + governing decision records -> a body that passes scripts/controlla_pr.py, published with gh pr edit; consumed by babysit and by the owner"
 status: active
 ---
@@ -15,7 +15,7 @@ status: active
 
 ## What it does
 
-Writes the PR title and body so the owner says «merge» or «not yet» from the PR alone. Inverted
+Writes the PR title and body so the owner sees what changed and its proof from the PR alone. Inverted
 pyramid: the verdict, then every criterion of every issue answered with proof, then what changes,
 the decisions, the proof, what is open, the risk. Written in the owner's language with the
 repository's domain words (`GLOSSARY.md`, else `CONTEXT.md`); a gate that did not run goes under
@@ -23,7 +23,7 @@ the merge risk, never marked passed.
 
 ## When
 
-- Before `gh pr create` or `gh pr ready`, or when `ship` or `babysit` reach the body step.
+- Before `gh pr create` or `gh pr ready`, or when `shipol` or `babysit` reach the body step.
 - A body the checker refuses, a retitle, or a head that moved since the body was written.
 
 ## Steps
@@ -39,8 +39,8 @@ the merge risk, never marked passed.
    checkboxes and every ✅ links a proof.*
 3. **Draw what changes.** The smallest visual from `references/visuals.md`, labels in domain
    words, code names in a one-line legend. *Done when the owner reads every label without code.*
-4. **Write the top last.** «In short», «Decision» and the table from `references/template.md`.
-   *Done when the top block alone says merge or not yet, and what must happen first.*
+4. **Write the top last.** «In short» and the table from `references/template.md`.
+   *Done when the top block alone says what changed and its proof.*
 5. **Check, publish, reread.**
    `python3 <skill-dir>/scripts/controlla_pr.py --body body.md --pr <n> -R <owner>/<repo> --head <sha>`
    exits 0 or 3 (3 = warnings worth a look); 2 = could not check, fix the cause and never publish.
@@ -64,4 +64,4 @@ document of the repository.
 
 - Reviewing someone else's diff: that is `review`.
 - A draft opened only as a backup of local work: write the body when the PR is marked ready.
-- Deciding whether the PR may merge: review, CI, `real-testing` and the owner decide that.
+- Deciding whether the PR may merge: review, CI, `real-testing` and `merge_gate.py` decide that.

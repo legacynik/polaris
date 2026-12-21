@@ -2,8 +2,6 @@
 
 Il PDF del preventivo ora intesta il preventivo al committente: sotto «SPETT.LE» stampa nome, indirizzo, codice fiscale e P.IVA, fotografati quando l'Impresa sceglie il committente. Se mancano dei dati compare un promemoria «Completa» e il PDF si scarica comunque. La stessa tornata corregge tre difetti trovati dal real-test («Completo» in ritardo di 5 secondi, «Annulla» che voleva due clic, l'amministratore del condominio che non arrivava al PDF), l'errore di download in inglese (#1207) e le segnalazioni di errore del frontend che il backend rifiutava (#792).
 
-**Decisione richiesta:** non ancora · prima 1) applicare la migrazione `20261018100000` in produzione, 2) controllare perché il diff cancella i documenti dell'area prezzario-multiregione (vedi «Cosa resta aperto»), 3) decidere se accettare i punti aperti di #1719 e #1207, poi merge, poi deploy.
-
 | Controllo | Esito |
 |---|---|
 | Issue | #792 3/3 criteri ✅ · #1719 2/7 (5 ❌ → issue da aprire) · #1207 3/9 (6 ❌ → issue da aprire) |
@@ -150,6 +148,8 @@ Provato dal vivo: sì, staging con il backend del branch e la preview, SHA `ad76
 - Criteri senza prova nel fascicolo (#1719: 3, 6, 7; #1207: 1, 4, 5, 8, 9) · chi ha costruito la PR li prova o li sposta in una issue · prima del merge
 - Il diff cancella circa 4.400 righe di documenti dell'area prezzario-multiregione (ADR del 2026-10-16, manifesti Puglia e Toscana, validazioni Lombardia e Piemonte, ROADMAP), mentre `main` ha già altri lavori su quell'area (#1930, #1937, #1938) · da verificare, probabile ramo non aggiornato con `main` · prima del merge
 - `supabase-migrations-check` rosso anche prima di questa PR: staging ha 4 migrazioni di altre lane non ancora su `main` · da chiudere nelle lane che le portano · non blocca questa PR
+
+Prossimo passo: applicare la migrazione in produzione, poi i punti «prima del merge»
 
 ## Rischio del merge
 

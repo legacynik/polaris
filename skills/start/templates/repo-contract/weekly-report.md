@@ -13,7 +13,7 @@ outstanding item.
 
 ## Day by day
 
-- **Mon MM-DD** ([log](../sessions/YYYY-MM-DD-@<login>.md)) — what was verified, in one line.
+- **Mon MM-DD** ([log](../sessions/YYYY-MM-DD-HHMM-<sid8>.md)) — what was verified, in one line.
 
 ## Merged PRs
 

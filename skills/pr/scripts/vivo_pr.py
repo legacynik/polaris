@@ -65,7 +65,8 @@ def errori_vivi(corpo: str, a: argparse.Namespace, letto: tuple[dict, dict]) -> 
     errori += [f"#{n} è una pull request: Closes non la chiude, scrivi «Sostituisce #{n}» nel testo"
                for n, v in lette.items() if v["pr"] and rif[n] == "closes"]
     issues = {n: cp.criteri(v["testo"]) for n, v in lette.items() if not v["pr"]}
-    return errori + cp.controlla(corpo, issues, visuale(a, dati))
+    nuova = not dati.get("antica")  # opened before the diary rule (rete_pr.REGOLA_DAL): neither it nor «Diagnosi» applies
+    return errori + (cp.errori_diagnosi(lette) if nuova else []) + cp.controlla(corpo, issues, visuale(a, dati), nuova)
 
 
 def note_vive(corpo: str, a: argparse.Namespace, letto: tuple[dict, dict]) -> list[str]:
@@ -121,6 +122,8 @@ def main(argv: list[str] | None = None) -> int:
     try:
         lette = {n: rete_pr.issue(n, cp.repo_di(corpo, n) or a.repo) for n in cp.riferimenti(corpo)[0]}
         dati = rete_pr.pr(a.pr, a.repo, "files,headRefOid") if a.pr else {}
+        if a.pr:
+            dati["antica"] = rete_pr.nata_prima_della_regola(a.pr, a.repo)
         errori, note = errori_vivi(corpo, a, (lette, dati)), note_vive(corpo, a, (lette, dati))
     except rete_pr.LETTURA as e:
         print(f"non si giudica: issue, PR o immagini illeggibili ({e})", file=sys.stderr)

@@ -1,6 +1,6 @@
 ---
 title: end — the close procedure, in full
-description: The pre-form end body (1.23.5), kept as the detailed reference behind end/SKILL.md, with lessons moved to lesson_record.py and the follow-up bead of operating model §7.
+description: The pre-form end body (1.23.5), kept as the detailed reference behind end/SKILL.md, with lessons moved to lesson_record.py and follow-ups routed through issue-contract.
 status: active
 ---
 
@@ -29,7 +29,7 @@ per-worktree copy is a copy that no merge ever brings back. Provenance lives in 
 eval "$("${CLAUDE_PLUGIN_ROOT:-$HOME/.agents}/skills/start/scripts/resume_paths.sh")"
 ```
 
-One resolver, shared with `start`: `MAIN_WT`, `ROOT` (this worktree), `LOGIN`, `CURRENT` (the main worktree's cockpit) and `RADAR`. It exits
+One resolver, owned by `start` (its `references/first-use.md` names what it sets). It exits
 non-zero rather than guessing — not a git checkout, no contract, no resolvable login all stop here
 instead of writing to an invented path. Three copies of this rule used to live in the package.
 
@@ -73,7 +73,13 @@ Skip silently when the repo is already clean. Never delete anything in steps 1�
 
 ## Step 1 — Write the handoff
 
-Append to `team/<login>/sessions/YYYY-MM-DD-@<github-login>.md`:
+Append to this session's diary, the `SESSION_LOG` that `checkpoint.sh prepare` printed
+(`team/<login>/sessions/YYYY-MM-DD-HHMM-<sid8>.md`, one file per session; no session id: `YYYY-MM-DD-@<login>.md`):
+
+```bash
+SESSION_LOG="$(python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.agents}/skills/end/scripts/session_log.py" path \
+  --dir "$ROOT/team/$LOGIN/sessions" --login "$LOGIN" --sid "${POLARIS_SID:-${CLAUDE_CODE_SESSION_ID:-}}")"
+```
 
 **Same format as a checkpoint** (`references/checkpoint.md`) — it is the same file, read by the same person three weeks later:
 two grammars in one log force a double read and make the log impossible to count. `end` changes
@@ -124,43 +130,11 @@ not only here. If the clause names nothing, write it first (Step 3) and only the
 decision that lives only in this log is the decision the next session makes again, or overturns
 without knowing it existed.
 
-Where the repo carries the backbone gate, the same thing is an executable check and not a
-reminder — otherwise the six lines above remain a checklist:
-
-```bash
-python3 "${CLAUDE_PLUGIN_ROOT:-$HOME/.agents}/skills/start/scripts/session_gate.py" close \
-  --root "$ROOT" --handoff "$ROOT/team/$LOGIN/sessions/$(date +%F)-@$LOGIN.md" || exit 1
-```
-
-It closes **the session that `start` opened in this checkout**: the sid is not passed and not
-invented — it is checkout + day + login, recomputed here. The engine is the repo's own, if it
-carries one, otherwise the declared vault's (`git config polaris.vault`), the same lookup the brief
-pack does.
-
-It closes **the open session**, not today's sid: at midnight the derivation changes while the
-session is still open, and a panel may never have run `start`. `SESSION: none open — nothing to
-close` exits 0 and `end` proceeds: the durable thing is the handoff commit, and a receipt already
-written is never rewritten.
-
-**The `|| exit 1` applies to refusals only.** This block used to be an `if [ -f "$GATE" ]` on a
-host-only path, and with an `&&` … `||` chain EVERY refusal — even `ID_COLLISION` — fell into the
-`||` branch printing «no gate» with `$?` at `0`: the skill went on to the Step 5 commit in
-exactly the cases the gate exists to stop. Now a missing engine exits 0 printing the note, and the
-`|| exit 1` catches only real refusals.
-
-Seven refusals, all before the receipt — but only **with an open session**: without one the engine
-does not run and only the two that the log earns by itself remain, which the door checks first
-(`HANDOFF_MISSING`, `HANDOFF_UNREADABLE`, exit 1). The other five — unwritten decision, id already
-spent, someone else's tree — have no session to run against: they still hold as a rule, and what
-they uncover goes into an issue, not into a refusal that does not exist.
-The seven: `HANDOFF_MISSING` if the log is not passed to it and
-`HANDOFF_UNREADABLE` if the path is not readable (the five elements are read, not invented),
-`HANDOFF_INCOMPLETE` names the missing element, `DECISION_UNWRITTEN` the clause that does not name
-its home, `ID_COLLISION` a Decision id already spent elsewhere, `TREE_NOT_OURS` a dirty path that
-no `Files` line declares and `TREE_UNREADABLE` a tree that `git` cannot read (one committer per
-tree), `SESSION_UNKNOWN` a sid that has no `start.json`.
-Lessons come out as `LESSON_PROPOSAL` lines on stderr: they are **proposals**, and Step 3 decides
-which ones qualify and records them through `lesson_record.py`. The gate writes no lesson on its own.
+The six lines above are a checklist the agent holds itself to: the session engine that used to
+refuse an incomplete log at close is retired with the ContextPack (ADR 0003, 2026-12-10). Step 7
+runs `checkpoint.sh close-gate`: a harvest owed, or a diary path that is not a readable file, refuses (exit 1); a
+diary from today or yesterday is named; no diary and nothing owed closes with «nothing to record»,
+which the end record carries.
 
 ### Step 1b — Structured handoff → `$ROOT/team/<login>/handoff/YYYY-MM-DD.md`, only while the lane is open
 
@@ -269,19 +243,14 @@ python3 "$L" add --title "<mistake → rule>" --family <family from records/fami
 
 `add` prints `RECORD records/lessons/<id>.md` (a new lesson) or `OCCURRENCE <id> (family <f>)` (a
 known lesson recurred: one line appended to `records/occurrences.jsonl`). `LESSON_REFUSED` (exit 2)
-names what the schema refused — fix it, never write the file by hand. The `LESSON_PROPOSAL` lines
-`session_gate.py close` prints on stderr are candidates: this step decides which qualify.
+names what the schema refused — fix it, never write the file by hand. This step decides which
+candidates qualify.
 
-**Lessons become checks (operating model §7).** When `add` printed `OCCURRENCE` — the same family
-recurs — or the lesson cost an incident (prod down, data lost, a revert, hours of rework), open one
-bead naming the check that would have caught it:
-
-```bash
-bd create "<the check to build: what it refuses, where it runs>" -t task \
-  -l kind:followup,src:lesson,area:<area> --description "lesson <record id>; family <family>"
-```
-
-No `bd` on this machine → say so in the closing summary with the check's text; never drop it.
+**A lesson does not create a check (operating model §7).** An `OCCURRENCE` or a repeated family opens
+no bead. First see whether what caused the mistake can be removed or fixed; often the lesson is
+enough. Propose a check in the closing summary only for a failure that really happened, or a risk to
+data, secrets or product production. Name that failure or risk, and say why removing, fixing or the
+lesson is not enough. The founder decides; `end` neither builds the check nor opens a bead for it.
 
 **ADR — backstop audit (the ADR is born AT DECISION TIME, not here).** Sweep this session for
 qualifying decisions: each must ALREADY have its record in the house the repository declares — the
@@ -327,7 +296,7 @@ inverted. Then apply:
 PT="${CLAUDE_PLUGIN_ROOT:-$HOME/.agents}/skills/end/scripts/prune_threads.py"
 [ -f "$PT" ] || PT="$HOME/.agents/skills/end/scripts/prune_threads.py"
 python3 "$PT" "$CURRENT" --apply --owner "$LOGIN" --now "$(date +%F)" \
-  --log "$ROOT/team/$LOGIN/sessions/$(date +%F)-@$LOGIN.md" \
+  --log "$SESSION_LOG" \
   --todos "$ROOT/state/todos.md"
 ```
 
@@ -505,7 +474,7 @@ them, are not copied elsewhere, and you say so plainly instead of reporting succ
 cd "$(git rev-parse --show-toplevel)"   # the panel's own worktree, never another one
 SC="${CLAUDE_PLUGIN_ROOT:-}/skills/end/scripts/session_commit.sh"          # plugin install
 [ -x "$SC" ] || SC="$HOME/.agents/skills/end/scripts/session_commit.sh"    # skills-CLI install (npx)
-"$SC" --end "$ROOT/team/$LOGIN/sessions/$(date +%F)-@$LOGIN.md" \
+"$SC" --end "$SESSION_LOG" \
             "$ROOT/team/$LOGIN/handoff/$(date +%F).md" \
             "$ROOT/team/$LOGIN/weeks/$(date +%G-W%V).md" \
             "$ROOT/decisions.md" <each DEC file /architecture decide wrote> \
@@ -567,6 +536,15 @@ python3 "$RK" sync            # the local default branch back onto origin/<defau
   still carries yesterday's). A commit that also touches other paths is printed as
   `mixed — not raked`: its session change reaches the default branch with the rest of its branch,
   never split off by a script.
+- **Lessons.** On the local default branch only, the commits that write `records/lessons/` and
+  `records/occurrences.jsonl` are raked too. The ledger keeps origin's lines and gains the missing
+  local ones. A lesson on a feature branch lands with that branch.
+- **The week plan.** `team/<login>/weeks/` from the local default branch too, merged three-way with
+  origin's from their merge-base: rows ticked on either side both survive. A conflict is printed as
+  `conflict with origin/<default> — not raked`, never forced.
+- **The declared vault.** `apply` and `sync` then do the same in the vault this repository declares:
+  `end` in a product repository commits its lessons there. Each side runs even if the other refuses,
+  and the worse exit code wins. `plan` reads only the repository you are in.
 - **Union merge.** The rake PR also carries, in the contract root's `.gitattributes`,
   `team/*/sessions/*.md merge=union` and the same for `handoff/` (patterns in a nested
   `.gitattributes` match relative to its directory). A feature branch whose log was raked to main
@@ -576,12 +554,14 @@ python3 "$RK" sync            # the local default branch back onto origin/<defau
   branch and opens or updates ONE PR. Nothing to rake → no branch, no PR, exit 0.
 - **Merge.** `--merge` merges only where `_polaris/config.yml` (or the vault's `config.yml`) says
   `session.rake_merge: true`; the default is false, and a repository whose hook routes every merge
-  through `/ship` keeps it false — the PR then waits for the normal merge, and you say so.
+  through `/shipol` keeps it false — the PR then waits for the normal merge, and you say so.
 - **sync** touches the local default branch only, and only when every commit it has beyond
-  `origin/<default>` is a session-only commit whose paths are identical upstream, or are logs
-  whose entries are all upstream (i.e. after the rake PR merged). Checked out in the main worktree → `git reset --keep origin/<default>`, which
+  `origin/<default>` is a session or lesson commit whose paths are identical upstream, or are logs or the ledger
+  with all their content upstream (i.e. after the rake PR merged). Checked out in the main worktree → `git reset --keep origin/<default>`, which
   refuses on its own rather than touch an uncommitted change; not checked out → `git branch -f`;
   checked out in another worktree → refused. Any failed condition changes nothing and names it.
+  When everything that differs is carried by your open rake PR, sync prints `wait in an open rake
+  PR` and exits 0: a reminder, not a refusal. A commit touching any other path still refuses.
 
 Exit 1 on either command is a refusal with its reason: report it verbatim, never retry with
 force. These two commands are the only push and the only merge `end` makes, and only on the rake
@@ -606,3 +586,23 @@ worktree plus its exact branch ref.
 
 Summarize the handoff in three bullets (shipped, open, next). This command never writes outside the
 current repository and never mutates the tracker.
+
+## Step 6 — Clear the desk
+
+Founder 2026-12-13: «end means handle everything».
+
+A close is done only when nothing this session started is left for the founder to chase:
+
+1. **Worktrees and branches:** merged (PR merged, or work already on the default branch) → restore
+   regenerated-file noise, then `git-power close`; local branch deleted once its remote or the
+   default branch holds it. `READY_FINALIZE` or `MAIN_LANDED` from `lane_phase.sh` → finalize.
+2. **PRs this session opened:** green and inside the repo's merge rules → drive to merge
+   (`shipol` step 10 / `babysit`); otherwise name the owner's decision it waits on, with the link.
+3. **Vault records** left untracked under `records/` → commit them with `session_commit.sh`.
+4. **Background agents and tasks** this session started → stop them.
+5. **Follow-ups:** every one goes through `issue-contract` `route.py`: inside the lane's current
+   work → a bead with `--due`; a reproducible bug outside it → an issue; an open twin → a comment;
+   else not kept, with the reason. A product or business question for a person is one line of the
+   summary, never a bead. The summary lists each open item with its bead id or issue, or the
+   owner's decision it waits on. A "next" written only in prose is not a close.
+

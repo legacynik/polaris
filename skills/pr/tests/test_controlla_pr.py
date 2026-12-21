@@ -86,18 +86,14 @@ def test_an_em_dash_fails():
 
 # Fresh critic, 2026-10-18: every body below passed and an owner could not judge any of them.
 CODA = ("## Cosa cambia\nx\n## Decisioni\nx\n## Prove\n![a](https://x/b/c.png?raw=true)\n"
-        "## Cosa resta aperto\nniente\n## Rischio del merge\nx\n")
-TESTA = "## In breve\nCambia x.\n\n**Decisione richiesta:** merge sì\n\n"
+        "## Cosa resta aperto\nniente\nProssimo passo: niente\n## Rischio del merge\nx\n")
+TESTA = "## In breve\nCambia x.\n\n"
 
 
 def test_c1_the_unfilled_template_fails():
     sk = (Path(__file__).parents[1] / "references" / "template.md").read_text()
     modello = sk.split("```markdown\n")[1].split("\n```")[0].replace("Closes #<n>\nRefs #<m>", "Nessuna issue.")
     assert any("segnaposto" in e for e in cp.controlla(modello, {}, True))
-
-
-def test_c2_no_decision_on_top_fails():
-    assert any("Decisione" in e for e in cp.controlla("## In breve\n\nNessuna issue\n" + CODA, {}, True))
 
 
 def test_c3_criteria_under_other_headings_still_count():
@@ -127,8 +123,14 @@ def test_c8_a_tick_without_proof_does_not_count():
 
 
 def test_c9_headings_inside_a_code_fence_do_not_count_and_only_warn():
-    corpo = TESTA + "Nessuna issue.\n```\n## Cosa cambia\n## Decisioni\n## Prove\n## Cosa resta aperto\n## Rischio del merge\n```\n"
+    corpo = (TESTA + "Nessuna issue.\n```\n## Cosa cambia\n## Decisioni\n## Prove\n## Rischio del merge\n```\n"
+             "## Cosa resta aperto\nniente\nProssimo passo: niente\n")
     assert any("Cosa cambia" in e for e in cp.avvisi(corpo, False)) and cp.controlla(corpo, {}, False) == []
+
+
+def test_a_next_step_inside_a_code_fence_is_not_the_diary():
+    corpo = TESTA + "Nessuna issue.\n```\n## Cosa resta aperto\nProssimo passo: niente\n```\n"
+    assert any("Prossimo passo:" in e for e in cp.controlla(corpo, {}, False))
 
 
 def test_c5_an_unreadable_diff_is_not_read_as_no_ui(tmp_path, monkeypatch):
@@ -170,11 +172,27 @@ def test_r2_a_parenthetical_issue_is_not_a_second_closed_issue():
     assert cp.controlla(corpo, {1: ["a"]}, True) == []
 
 
-def test_r2_refs_does_not_demand_a_table_and_the_colon_may_sit_outside_the_bold():
-    corpo = TESTA.replace("**Decisione richiesta:**", "**Decisione richiesta**:") + "Refs #500\n" + CODA
+def test_r2_refs_does_not_demand_a_table():
+    corpo = TESTA + "Refs #500\n" + CODA
     assert cp.controlla(corpo, {500: ["c"] * 30}, True) == []
 
 
 def test_r2_the_visible_decision_can_come_from_the_prs_own_files():
     assert cp.ui_da_file(["frontend/src/Panel.tsx", "README.md"]) is True
     assert cp.ui_da_file(["backend/app.py"]) is False
+
+
+def test_c5_a_page_moved_unchanged_is_not_an_interface_change(tmp_path):
+    import subprocess
+    git = ["git", "-C", str(tmp_path), "-c", "user.email=t@t", "-c", "user.name=t"]
+    subprocess.run([*git, "init", "-q", "-b", "main"], check=True)
+    (tmp_path / "a.html").write_text("<p>unchanged page</p>\n" * 5)
+    subprocess.run([*git, "add", "."], check=True)
+    subprocess.run([*git, "commit", "-qm", "base"], check=True)
+    subprocess.run([*git, "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+    subprocess.run([*git, "mv", "a.html", "b.html"], check=True)
+    subprocess.run([*git, "commit", "-qm", "move"], check=True)
+    assert cp.tocca_ui(str(tmp_path)) is False
+    (tmp_path / "b.html").write_text("<p>changed</p>\n")
+    subprocess.run([*git, "commit", "-qam", "edit"], check=True)
+    assert cp.tocca_ui(str(tmp_path)) is True

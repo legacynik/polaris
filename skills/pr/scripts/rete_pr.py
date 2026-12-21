@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import subprocess
+from datetime import datetime, timedelta, timezone
 
 IMMAGINE = re.compile(r"(?:github\.com/([\w.-]+/[\w.-]+)/(?:blob|raw)|raw\.githubusercontent\.com/([\w.-]+/[\w.-]+))"
                       r"/([0-9a-f]{7,40})/([^\s)\"'?#]+)")
@@ -18,11 +19,17 @@ def gh(*args: str) -> str:
 
 
 def issue(n: int, repo: str | None) -> dict:
-    """`{testo, pr}`: body and comments in order, and whether `#n` is a pull request (its URL says so)."""
-    dati = intero(gh("issue", "view", str(n), "--json", "body,comments,url", *(["--repo", repo] if repo else [])),
-                  "comments,url")
-    testo = "\n".join([dati["body"] or "", *(c.get("body") or "" for c in dati["comments"])])
-    return {"testo": testo, "pr": "/pull/" in dati.get("url", "")}
+    """`{testo, pr, bug, diagnosi}`: body and comments in order, whether `#n` is a pull request (its URL
+    says so), whether it carries the `bug` label, and whether a comment opens with «Diagnosi» (bugfix step 1)."""
+    dati = intero(gh("issue", "view", str(n), "--json", "body,comments,url,labels",
+                     *(["--repo", repo] if repo else [])), "comments,url")
+    commenti = [c.get("body") or "" for c in dati["comments"]]
+    return {"testo": "\n".join([dati["body"] or "", *commenti]), "pr": "/pull/" in dati.get("url", ""),
+            "bug": any((e.get("name") or "").lower() == "bug" for e in dati.get("labels") or []),
+            "diagnosi": any(DIAGNOSI.match(c) for c in commenti)}
+
+
+DIAGNOSI = re.compile(r"\W*diagnosi\b", re.I)
 
 
 def intero(uscita: str, campi: str) -> dict:
@@ -37,6 +44,19 @@ def intero(uscita: str, campi: str) -> dict:
 def pr(n: str, repo: str | None, campi: str) -> dict:
     # ponytail: `--json files` stops at 100 files; a wider PR is judged on its first 100
     return intero(gh("pr", "view", str(n), "--json", campi, *(["--repo", repo] if repo else [])), campi)
+
+
+# The diary rule and the «Diagnosi» gate went live in 33f22e69 (the vault repo's #801): a PR opened
+# before this instant is never refused for lacking them. A PR whose createdAt cannot be read is NOT
+# treated as old: gh failing keeps today's behaviour (check), it never opens a way around the rule.
+REGOLA_DAL = datetime(2026, 12, 21, 0, 21, 15, tzinfo=timezone(timedelta(hours=1)))
+
+
+def nata_prima_della_regola(n: str, repo: str | None) -> bool:
+    try:
+        return datetime.fromisoformat(pr(n, repo, "createdAt")["createdAt"]) < REGOLA_DAL
+    except (*LETTURA, ValueError):
+        return False
 
 
 def immagini_mancanti(corpo: str) -> list[str]:

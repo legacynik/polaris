@@ -23,8 +23,8 @@ import controlla_pr as cp  # noqa: E402
 SHA = "c" * 40
 SHOT = f"https://github.com/o/r/blob/{SHA}/shots/a.png?raw=true"
 CODA = (f"## Cosa cambia\nx\n## Decisioni\nx\n## Prove\n![a]({SHOT})\n"
-        "## Cosa resta aperto\nniente\n## Rischio del merge\nx\n")
-TESTA = "## In breve\nCambia x.\n\n**Decisione richiesta:** merge sì\n\n"
+        "## Cosa resta aperto\nniente\nProssimo passo: niente\n## Rischio del merge\nx\n")
+TESTA = "## In breve\nCambia x.\n\n"
 TABELLA = "## Criteri delle issue\n### #1 t\n| # | Criterio | Esito | Prova |\n|---|---|---|---|\n| 1 | a | ✅ | log |\n"
 BUONO = TESTA + "Closes #1\n" + TABELLA + CODA
 RECINTO = "## Fix\n1. Change X:\n   ```python\n   # new guard\n   ```\n2. Add test\n3. Gate\n"

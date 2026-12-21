@@ -1,7 +1,7 @@
 # PR title and body template
 
 Read by `pr` step 4. The checker (`scripts/controlla_pr.py`) reads these English headings and
-their Italian twins (`In breve`, `Decisione richiesta`, `Criteri delle issue`, `Cosa cambia`,
+their Italian twins (`In breve`, `Criteri delle issue`, `Cosa cambia`,
 `Decisioni`, `Prove`, `Cosa resta aperto`, `Rischio del merge`) alike.
 
 ## Title
@@ -16,8 +16,6 @@ the commit; a contract or API break carries `!`.
 ## In short
 
 <2-3 plain sentences: what changes for whoever uses the product>
-
-**Decision:** <merge / not yet> · <what must happen first, in order>
 
 | Check | Result |
 |---|---|
@@ -71,6 +69,8 @@ Tried live: <yes, where and on which SHA / no, why>
 ## Still open
 
 - <gap> · <who closes it> · <when> (or «nothing»)
+
+**Next step:** <what the next session does first, or «none»> (required: the PR is the session diary, #801)
 
 ## Merge risk
 
